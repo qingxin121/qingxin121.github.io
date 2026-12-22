@@ -39,22 +39,31 @@
   /* touch controls */
   #touch { position: absolute; left: 0; right: 0; bottom: 6px; display: flex;
            justify-content: space-between; padding: 0 14px; pointer-events: none; }
-  #joyBase { width: 118px; height: 118px; border-radius: 50%; background: rgba(232,228,220,.10);
+  .joyBase { width: 118px; height: 118px; border-radius: 50%; background: rgba(232,228,220,.10);
              border: 2px solid rgba(232,228,220,.35); position: relative; pointer-events: auto; touch-action: none; }
-  #joyKnob { width: 52px; height: 52px; border-radius: 50%; background: rgba(217,160,91,.85);
+  .joyKnob { width: 52px; height: 52px; border-radius: 50%; background: rgba(217,160,91,.85);
              position: absolute; left: 33px; top: 33px; }
+  #touch.local { justify-content: flex-start; gap: 18px; }
+  #touch.local #fireBtn { width: 78px; height: 78px; font-size: 15px; }
+  #p2Controls { position: absolute; right: 14px; bottom: 6px; display: none;
+                gap: 18px; align-items: flex-end; z-index: 6; }
+  #p2Controls.show { display: flex; }
+  #fireBtn2 { width: 78px; height: 78px; border-radius: 50%; background: rgba(91,142,125,.9);
+              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 15px; font-weight: 700;
+              pointer-events: auto; touch-action: none; }
+  #fireBtn2:active { background: rgba(91,142,125,1); }
   #fireBtn { width: 96px; height: 96px; border-radius: 50%; background: rgba(201,84,74,.85);
              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 19px; font-weight: 700;
              pointer-events: auto; touch-action: none; align-self: flex-end; }
   #fireBtn:active { background: rgba(201,84,74,1); }
-  #dpad { display: none; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px);
+  .dpad { display: none; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px);
           gap: 4px; pointer-events: auto; }
-  #dpad button { border-radius: 12px; background: rgba(232,228,220,.14);
+  .dpad button { border-radius: 12px; background: rgba(232,228,220,.14);
                  border: 2px solid rgba(232,228,220,.35); color: #e8e4dc;
                  font-size: 22px; padding: 0; touch-action: none; }
-  #dpad button.pressed { background: rgba(217,160,91,.85); color: #2b3038; }
-  #dUp { grid-area: 1 / 2; } #dLeft { grid-area: 2 / 1; }
-  #dRight { grid-area: 2 / 3; } #dDown { grid-area: 3 / 2; }
+  .dpad button.pressed { background: rgba(217,160,91,.85); color: #2b3038; }
+  .dUp { grid-area: 1 / 2; } .dLeft { grid-area: 2 / 1; }
+  .dRight { grid-area: 2 / 3; } .dDown { grid-area: 3 / 2; }
 </style>
 </head>
 <body>
@@ -68,14 +77,24 @@
 <div id="wrap">
   <canvas id="game" width="864" height="576"></canvas>
   <div id="touch">
-    <div id="joyBase"><div id="joyKnob"></div></div>
-    <div id="dpad">
-      <button id="dUp">▲</button>
-      <button id="dLeft">◀</button>
-      <button id="dRight">▶</button>
-      <button id="dDown">▼</button>
+    <div id="joyBase" class="joyBase"><div id="joyKnob" class="joyKnob"></div></div>
+    <div id="dpad" class="dpad">
+      <button class="dUp" data-dir="up">▲</button>
+      <button class="dLeft" data-dir="left">◀</button>
+      <button class="dRight" data-dir="right">▶</button>
+      <button class="dDown" data-dir="down">▼</button>
     </div>
     <button id="fireBtn">射击</button>
+  </div>
+  <div id="p2Controls">
+    <button id="fireBtn2">2P射击</button>
+    <div id="joyBase2" class="joyBase"><div id="joyKnob2" class="joyKnob"></div></div>
+    <div id="dpad2" class="dpad">
+      <button class="dUp" data-dir="up">▲</button>
+      <button class="dLeft" data-dir="left">◀</button>
+      <button class="dRight" data-dir="right">▶</button>
+      <button class="dDown" data-dir="down">▼</button>
+    </div>
   </div>
   <div id="status">点开始，或打开 ⚙ 设置选模式</div>
 </div>
@@ -141,18 +160,21 @@ let running = false, roundOver = false, roundTimer = 0, powerTimer = 4, lastT = 
 let keys = {}, joy = { x: 0, y: 0, active: false }, firing = false;
 let controlMode = "joy";
 try { controlMode = localStorage.getItem("tankControl") || "joy"; } catch (_) {}
-const dpadPressed = new Set();
-function moveVector() {
+const dpadPressed = new Set(), dpadPressed2 = new Set();
+let joy2 = { x: 0, y: 0, active: false }, firing2 = false;
+function moveVector(player) {
+  const pressed = player === 2 ? dpadPressed2 : dpadPressed;
+  const j = player === 2 ? joy2 : joy;
   if (controlMode === "dpad") {
     let x = 0, y = 0;
-    if (dpadPressed.has("left")) x -= 1;
-    if (dpadPressed.has("right")) x += 1;
-    if (dpadPressed.has("up")) y -= 1;
-    if (dpadPressed.has("down")) y += 1;
+    if (pressed.has("left")) x -= 1;
+    if (pressed.has("right")) x += 1;
+    if (pressed.has("up")) y -= 1;
+    if (pressed.has("down")) y += 1;
     if (x || y) { const d = Math.hypot(x, y); return { x: x/d, y: y/d }; }
     return null;
   }
-  if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) return { x: joy.x, y: joy.y };
+  if (j.active && Math.hypot(j.x, j.y) > 0.25) return { x: j.x, y: j.y };
   return null;
 }
 
@@ -333,16 +355,18 @@ function humanInput(id) {
   // returns {jx, jy, fire, steer} steer: -1/0/1 rotate, move: -1/0/1
   if (mode === "net" && netRole === "guest") return null;
   if (id === 0) {
-    const mv = moveVector();
+    const mv = moveVector(1);
     if (mv) return { jx: mv.x, jy: mv.y, fire: firing };
     return { steer: (keys["a"]?-1:0) + (keys["d"]?1:0),
              move: (keys["w"]?1:0) + (keys["s"]?-1:0),
              fire: firing || !!keys[" "] };
   }
   if (mode === "local" && id === 1) {
+    const mv2 = moveVector(2);
+    if (mv2) return { jx: mv2.x, jy: mv2.y, fire: firing2 };
     return { steer: (keys["arrowleft"]?-1:0) + (keys["arrowright"]?1:0),
              move: (keys["arrowup"]?1:0) + (keys["arrowdown"]?-1:0),
-             fire: !!keys["enter"] };
+             fire: firing2 || !!keys["enter"] };
   }
   if (mode === "net" && netRole === "host" && id > 0) {
     const g = guests[id-1];
@@ -532,44 +556,58 @@ window.addEventListener("keydown", e => {
 });
 window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
 
-const joyBase = document.getElementById("joyBase"), joyKnob = document.getElementById("joyKnob");
-let joyId = null;
-function joyMove(e) {
-  const r = joyBase.getBoundingClientRect();
-  let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
-  const max = r.width/2 - 10, d = Math.hypot(dx, dy);
-  if (d > max) { dx = dx/d*max; dy = dy/d*max; }
-  joy.x = dx/max; joy.y = dy/max; joy.active = true;
-  joyKnob.style.left = (33 + dx) + "px"; joyKnob.style.top = (33 + dy) + "px";
+const joyBase = document.getElementById("joyBase");
+function makeJoystick(baseId, knobId, state) {
+  const base = document.getElementById(baseId), knob = document.getElementById(knobId);
+  let pid = null;
+  function move(e) {
+    const r = base.getBoundingClientRect();
+    let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+    const max = r.width/2 - 10, d = Math.hypot(dx, dy);
+    if (d > max) { dx = dx/d*max; dy = dy/d*max; }
+    state.x = dx/max; state.y = dy/max; state.active = true;
+    knob.style.left = (33 + dx) + "px"; knob.style.top = (33 + dy) + "px";
+  }
+  base.addEventListener("pointerdown", e => { pid = e.pointerId; base.setPointerCapture(e.pointerId); move(e); });
+  base.addEventListener("pointermove", e => { if (e.pointerId === pid) move(e); });
+  function end(e) {
+    if (e.pointerId !== pid) return;
+    pid = null; state.x = 0; state.y = 0; state.active = false;
+    knob.style.left = "33px"; knob.style.top = "33px";
+  }
+  base.addEventListener("pointerup", end);
+  base.addEventListener("pointercancel", end);
 }
-joyBase.addEventListener("pointerdown", e => { joyId = e.pointerId; joyBase.setPointerCapture(e.pointerId); joyMove(e); });
-joyBase.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
-function joyEnd(e) {
-  if (e.pointerId !== joyId) return;
-  joyId = null; joy.x = 0; joy.y = 0; joy.active = false;
-  joyKnob.style.left = "33px"; joyKnob.style.top = "33px";
-}
-joyBase.addEventListener("pointerup", joyEnd);
-joyBase.addEventListener("pointercancel", joyEnd);
+makeJoystick("joyBase", "joyKnob", joy);
+makeJoystick("joyBase2", "joyKnob2", joy2);
 const fireBtn = document.getElementById("fireBtn");
 fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); firing = true; });
 fireBtn.addEventListener("pointerup", () => { firing = false; });
 fireBtn.addEventListener("pointercancel", () => { firing = false; });
 fireBtn.addEventListener("pointerleave", () => { firing = false; });
+const fireBtn2 = document.getElementById("fireBtn2");
+fireBtn2.addEventListener("pointerdown", e => { e.preventDefault(); firing2 = true; });
+fireBtn2.addEventListener("pointerup", () => { firing2 = false; });
+fireBtn2.addEventListener("pointercancel", () => { firing2 = false; });
+fireBtn2.addEventListener("pointerleave", () => { firing2 = false; });
 
-const dpadEl = document.getElementById("dpad");
-[["dUp","up"],["dDown","down"],["dLeft","left"],["dRight","right"]].forEach(([id, dir]) => {
-  const b = document.getElementById(id);
-  const on = e => { e.preventDefault(); dpadPressed.add(dir); b.classList.add("pressed"); };
-  const off = () => { dpadPressed.delete(dir); b.classList.remove("pressed"); };
-  b.addEventListener("pointerdown", on);
-  b.addEventListener("pointerup", off);
-  b.addEventListener("pointercancel", off);
-  b.addEventListener("pointerleave", off);
+const dpadEl = document.getElementById("dpad"), dpad2El = document.getElementById("dpad2");
+[[dpadEl, dpadPressed], [dpad2El, dpadPressed2]].forEach(([pad, pressed]) => {
+  pad.querySelectorAll("button").forEach(b => {
+    const dir = b.dataset.dir;
+    const on = e => { e.preventDefault(); pressed.add(dir); b.classList.add("pressed"); };
+    const off = () => { pressed.delete(dir); b.classList.remove("pressed"); };
+    b.addEventListener("pointerdown", on);
+    b.addEventListener("pointerup", off);
+    b.addEventListener("pointercancel", off);
+    b.addEventListener("pointerleave", off);
+  });
 });
 function applyControlMode() {
   joyBase.style.display = controlMode === "joy" ? "block" : "none";
   dpadEl.style.display = controlMode === "dpad" ? "grid" : "none";
+  document.getElementById("joyBase2").style.display = controlMode === "joy" ? "block" : "none";
+  dpad2El.style.display = controlMode === "dpad" ? "grid" : "none";
   document.getElementById("ctlJoy").classList.toggle("on", controlMode === "joy");
   document.getElementById("ctlDpad").classList.toggle("on", controlMode === "dpad");
   try { localStorage.setItem("tankControl", controlMode); } catch (_) {}
@@ -586,6 +624,9 @@ function setMode(m) {
   document.getElementById("panel").style.display = m === "net" ? "block" : "none";
   document.getElementById("aiRow").style.display = m === "ai" ? "block" : "none";
   running = false;
+  document.getElementById("touch").classList.toggle("local", m === "local");
+  document.getElementById("p2Controls").classList.toggle("show", m === "local");
+  document.getElementById("fireBtn").textContent = m === "local" ? "1P射击" : "射击";
   if (m !== "net") { newRound(false); setStatus("点开始"); }
   else setStatus("先在下面完成联机配对");
 }
@@ -725,7 +766,7 @@ function sendInput() {
   inputTick = now;
   if (!myDC || myDC.readyState !== "open") return;
   let inp;
-  const mv = moveVector();
+  const mv = moveVector(1);
   if (mv) inp = { jx: mv.x, jy: mv.y, fire: firing };
   else inp = { steer: (keys["a"]?-1:0)+(keys["d"]?1:0),
                move: (keys["w"]?1:0)+(keys["s"]?-1:0),
