@@ -265,14 +265,14 @@ function fire(t) {
     t.weapon = null; t.cool = 0.6;
     for (let i = -2; i <= 2; i++) {
       const a = t.a + i*0.16;
-      bullets.push({x: mx, y: my, vx: Math.cos(a)*340, vy: Math.sin(a)*340, owner: t.id, life: 1.6, age: 0});
+      bullets.push({x: mx, y: my, vx: Math.cos(a)*250, vy: Math.sin(a)*250, owner: t.id, life: 1.6, age: 0});
     }
     return;
   }
   const maxB = t.weapon === "rapid" ? 9 : 5;
   if (mine >= maxB) return;
   t.cool = t.weapon === "rapid" ? 0.12 : 0.28;
-  bullets.push({x: mx, y: my, vx: Math.cos(t.a)*330, vy: Math.sin(t.a)*330, owner: t.id, life: 4.5, age: 0});
+  bullets.push({x: mx, y: my, vx: Math.cos(t.a)*240, vy: Math.sin(t.a)*240, owner: t.id, life: 4.5, age: 0});
 }
 function fireLaser(t, x, y) {
   let px = x, py = y, ang = t.a;
