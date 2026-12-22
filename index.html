@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>乒乓对决 · 双人小游戏</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #2b3038; color: #e8e4dc; font-family: "PingFang SC", "Microsoft YaHei", sans-serif;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 16px 10px 32px; }
+  h1 { font-size: 22px; letter-spacing: 4px; margin: 6px 0 2px; }
+  .sub { color: #a9b0bc; font-size: 13px; margin-bottom: 12px; }
+  #wrap { width: min(94vw, 900px); }
+  canvas { width: 100%; aspect-ratio: 5/3; background: #343b46; border-radius: 14px; display: block;
+           box-shadow: 0 12px 40px rgba(0,0,0,.35); touch-action: none; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 12px 0; }
+  button { background: #454e5e; color: #e8e4dc; border: 1px solid #5a6579; border-radius: 999px;
+           padding: 9px 18px; font-size: 15px; cursor: pointer; }
+  button:hover { background: #525e73; }
+  button.on { background: #d9a05b; color: #2b3038; border-color: #d9a05b; font-weight: 600; }
+  button:disabled { opacity: .45; cursor: default; }
+  #panel { background: #343b46; border-radius: 14px; padding: 14px 16px; margin-top: 4px; display: none; }
+  #panel h2 { font-size: 16px; margin-bottom: 8px; }
+  #panel p { font-size: 13.5px; color: #c4cad4; line-height: 1.65; margin: 6px 0; }
+  textarea { width: 100%; height: 64px; background: #2b3038; color: #e8e4dc; border: 1px solid #5a6579;
+             border-radius: 10px; padding: 8px; font-size: 12px; word-break: break-all; resize: vertical; }
+  #status { text-align: center; font-size: 15px; min-height: 22px; margin-top: 8px; color: #e9c48f; }
+  .keys { text-align: center; color: #8d96a6; font-size: 13px; margin-top: 10px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<h1>乒乓对决</h1>
+<div class="sub">单人打电脑 · 双人同屏 · 局域网联机（同一 WiFi 两台设备）</div>
+<div id="wrap">
+  <canvas id="game" width="900" height="540"></canvas>
+  <div id="status">选个模式，点开始</div>
+  <div class="row">
+    <button id="mAI" class="on">单人 vs 电脑</button>
+    <button id="mLocal">双人同屏</button>
+    <button id="mNet">局域网联机</button>
+  </div>
+  <div class="row" id="diffRow">
+    <button data-diff="0.55">简单</button>
+    <button data-diff="0.8" class="on">正常</button>
+    <button data-diff="1.05">困难</button>
+  </div>
+  <div class="row">
+    <button id="startBtn">开始</button>
+    <button id="pauseBtn">暂停</button>
+    <button id="resetBtn">重开</button>
+  </div>
+  <div id="panel">
+    <h2>局域网联机（两台设备连同一个 WiFi）</h2>
+    <p>原理：两台设备的浏览器直接互联，不经过服务器。靠交换一串“配对码”完成连接，所以要复制粘贴两次。</p>
+    <p><b>房主</b>（左拍）：点“创建房间”，把邀请码发给对方；对方回你一串应答码，粘到下面点“完成连接”。</p>
+    <div class="row" style="justify-content:flex-start">
+      <button id="hostBtn">创建房间（我是房主）</button>
+      <button id="copyBtn">复制邀请码</button>
+    </div>
+    <textarea id="codeOut" placeholder="邀请码会生成在这里" readonly></textarea>
+    <p><b>客人</b>（右拍）：把房主的邀请码粘到下面，点“加入房间”，再把生成的应答码发回房主。</p>
+    <textarea id="codeIn" placeholder="在这里粘贴对方给你的码（邀请码或应答码）"></textarea>
+    <div class="row" style="justify-content:flex-start">
+      <button id="joinBtn">加入房间（我是客人）</button>
+      <button id="finishBtn">完成连接（房主点）</button>
+      <button id="copyAnsBtn">复制应答码</button>
+    </div>
+    <textarea id="ansOut" placeholder="应答码会生成在这里" readonly></textarea>
+    <p id="netStatus">未连接</p>
+  </div>
+  <div class="keys">
+    左拍：W / S 或手指在左半屏上下拖动　·　右拍：↑ / ↓ 或右半屏拖动<br>
+    先到 7 分获胜。联机时房主在左、客人在右。
+  </div>
+</div>
+<script>
+"use strict";
+const W = 900, H = 540;
+const cv = document.getElementById("game");
+const ctx = cv.getContext("2d");
+const statusEl = document.getElementById("status");
+const netStatusEl = document.getElementById("netStatus");
+
+const PADDLE_W = 14, PADDLE_H = 104, BALL_R = 10, WIN = 7;
+let mode = "ai";           // ai | local | net
+let diff = 0.8;
+let running = false, paused = false, over = false;
+let leftY = H/2, rightY = H/2;
+let scoreL = 0, scoreR = 0;
+let ball = { x: W/2, y: H/2, vx: 0, vy: 0 };
+let keys = {};
+let lastT = 0;
+
+function setStatus(t) { statusEl.textContent = t; }
+function resetBall(dir) {
+  ball.x = W/2; ball.y = H/2;
+  const sp = 420, ang = (Math.random()*0.7 - 0.35);
+  ball.vx = Math.cos(ang) * sp * dir;
+  ball.vy = Math.sin(ang) * sp;
+}
+function resetGame() {
+  scoreL = 0; scoreR = 0; over = false;
+  leftY = H/2; rightY = H/2;
+  resetBall(Math.random() < 0.5 ? -1 : 1);
+}
+function clampPaddle(y) { return Math.max(PADDLE_H/2, Math.min(H - PADDLE_H/2, y)); }
+
+function step(dt) {
+  if (!running || paused || over) return;
+  const PS = 560; // paddle speed px/s
+  if (mode !== "net" || netRole === "host") {
+    if (keys["w"]) leftY -= PS * dt;
+    if (keys["s"]) leftY += PS * dt;
+  }
+  if (mode === "local") {
+    if (keys["arrowup"]) rightY -= PS * dt;
+    if (keys["arrowdown"]) rightY += PS * dt;
+  } else if (mode === "ai") {
+    const target = ball.vx > 0 ? ball.y : H/2;
+    const maxStep = PS * diff * dt;
+    const d = target - rightY;
+    rightY += Math.max(-maxStep, Math.min(maxStep, d));
+  }
+  leftY = clampPaddle(leftY); rightY = clampPaddle(rightY);
+
+  if (mode === "net" && netRole === "guest") {
+    // guest: host is authoritative, we only send our paddle
+    sendNet({ t: "paddle", y: rightY });
+    return;
+  }
+
+  ball.x += ball.vx * dt;
+  ball.y += ball.vy * dt;
+  if (ball.y < BALL_R) { ball.y = BALL_R; ball.vy = Math.abs(ball.vy); }
+  if (ball.y > H - BALL_R) { ball.y = H - BALL_R; ball.vy = -Math.abs(ball.vy); }
+
+  // left paddle
+  if (ball.vx < 0 && ball.x - BALL_R <= 36 + PADDLE_W && ball.x > 20 &&
+      Math.abs(ball.y - leftY) <= PADDLE_H/2 + BALL_R) {
+    bounce(1, leftY);
+  }
+  // right paddle
+  if (ball.vx > 0 && ball.x + BALL_R >= W - 36 - PADDLE_W && ball.x < W - 20 &&
+      Math.abs(ball.y - rightY) <= PADDLE_H/2 + BALL_R) {
+    bounce(-1, rightY);
+  }
+
+  if (ball.x < -30) { scoreR++; afterScore(-1); }
+  else if (ball.x > W + 30) { scoreL++; afterScore(1); }
+
+  if (mode === "net" && netRole === "host") {
+    sendNet({ t: "state", x: ball.x, y: ball.y, ly: leftY, sl: scoreL, sr: scoreR, over: over });
+  }
+}
+function bounce(dir, paddleY) {
+  const rel = Math.max(-1, Math.min(1, (ball.y - paddleY) / (PADDLE_H/2)));
+  const sp = Math.min(880, Math.hypot(ball.vx, ball.vy) * 1.045 + 8);
+  const ang = rel * 1.05;
+  ball.vx = Math.cos(ang) * sp * dir;
+  ball.vy = Math.sin(ang) * sp;
+  ball.x = dir > 0 ? 36 + PADDLE_W + BALL_R : W - 36 - PADDLE_W - BALL_R;
+}
+function afterScore(dir) {
+  if (scoreL >= WIN || scoreR >= WIN) {
+    over = true;
+    const who = mode === "ai" ? (scoreL >= WIN ? "你赢了" : "电脑赢了")
+              : (scoreL >= WIN ? "左方获胜" : "右方获胜");
+    setStatus(who + "（" + scoreL + " : " + scoreR + "）点重开再来一局");
+  } else {
+    setStatus(scoreL + " : " + scoreR);
+    resetBall(dir);
+  }
+}
+
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#343b46"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(232,228,220,.35)"; ctx.lineWidth = 3;
+  ctx.setLineDash([14, 14]);
+  ctx.beginPath(); ctx.moveTo(W/2, 0); ctx.lineTo(W/2, H); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle = "rgba(232,228,220,.85)";
+  ctx.font = "600 64px sans-serif"; ctx.textAlign = "center";
+  ctx.fillText(String(scoreL), W/2 - 90, 84);
+  ctx.fillText(String(scoreR), W/2 + 90, 84);
+  // paddles
+  ctx.fillStyle = "#d9a05b";
+  roundRect(36, leftY - PADDLE_H/2, PADDLE_W, PADDLE_H, 7); ctx.fill();
+  ctx.fillStyle = "#9fb4c7";
+  roundRect(W - 36 - PADDLE_W, rightY - PADDLE_H/2, PADDLE_W, PADDLE_H, 7); ctx.fill();
+  // ball
+  ctx.fillStyle = "#f2ede3";
+  ctx.beginPath(); ctx.arc(ball.x, ball.y, BALL_R, 0, Math.PI*2); ctx.fill();
+  if (paused && running && !over) {
+    ctx.fillStyle = "rgba(232,228,220,.9)"; ctx.font = "600 34px sans-serif";
+    ctx.fillText("已暂停", W/2, H/2 - 40);
+  }
+}
+function roundRect(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+function loop(ts) {
+  const dt = Math.min(0.033, (ts - lastT) / 1000 || 0.016);
+  lastT = ts;
+  step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+resetGame();
+
+// input
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase();
+  keys[k] = true;
+  if (["arrowup","arrowdown"," "].includes(k)) e.preventDefault();
+  if (k === " ") togglePause();
+});
+window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+function pointerY(e) {
+  const r = cv.getBoundingClientRect();
+  const t = e.touches ? e.touches[0] : e;
+  return { x: (t.clientX - r.left) / r.width * W, y: (t.clientY - r.top) / r.height * H };
+}
+let dragging = null;
+cv.addEventListener("pointerdown", e => { dragging = pointerY(e); moveDrag(e); });
+cv.addEventListener("pointermove", e => { if (dragging) moveDrag(e); });
+window.addEventListener("pointerup", () => { dragging = null; });
+function moveDrag(e) {
+  const p = pointerY(e);
+  if (mode === "net") {
+    if (netRole === "host") leftY = clampPaddle(p.y);
+    else if (netRole === "guest") rightY = clampPaddle(p.y);
+  } else if (mode === "local") {
+    if (p.x < W/2) leftY = clampPaddle(p.y); else rightY = clampPaddle(p.y);
+  } else {
+    leftY = clampPaddle(p.y);
+  }
+}
+
+// ui
+const modeBtns = { ai: "mAI", local: "mLocal", net: "mNet" };
+function setMode(m) {
+  mode = m;
+  for (const k in modeBtns) document.getElementById(modeBtns[k]).classList.toggle("on", k === m);
+  document.getElementById("panel").style.display = m === "net" ? "block" : "none";
+  document.getElementById("diffRow").style.display = m === "ai" ? "flex" : "none";
+  running = false; paused = false; resetGame();
+  setStatus(m === "net" ? "先在下面完成联机配对，连接成功自动开打" : "点开始");
+}
+document.getElementById("mAI").onclick = () => setMode("ai");
+document.getElementById("mLocal").onclick = () => setMode("local");
+document.getElementById("mNet").onclick = () => setMode("net");
+document.querySelectorAll("#diffRow button").forEach(b => {
+  b.onclick = () => {
+    diff = parseFloat(b.dataset.diff);
+    document.querySelectorAll("#diffRow button").forEach(x => x.classList.toggle("on", x === b));
+  };
+});
+document.getElementById("startBtn").onclick = () => {
+  if (mode === "net" && !netReady) { setStatus("还没联机成功，先完成下面的配对"); return; }
+  if (over) resetGame();
+  running = true; paused = false;
+  setStatus(scoreL + " : " + scoreR);
+};
+function togglePause() {
+  if (!running || over) return;
+  paused = !paused;
+  setStatus(paused ? "已暂停" : scoreL + " : " + scoreR);
+}
+document.getElementById("pauseBtn").onclick = togglePause;
+document.getElementById("resetBtn").onclick = () => {
+  resetGame(); paused = false;
+  if (mode !== "net" || netReady) running = true;
+  setStatus("0 : 0");
+};
+
+// ---------- WebRTC LAN multiplayer (manual code exchange) ----------
+let pc = null, dc = null, netRole = null, netReady = false;
+function encodeDesc(d) { return btoa(unescape(encodeURIComponent(JSON.stringify(d)))); }
+function decodeDesc(s) { return JSON.parse(decodeURIComponent(escape(atob(s.trim())))); }
+function waitIce(pc) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === "complete") return res();
+    const to = setTimeout(res, 2500);
+    pc.addEventListener("icegatheringstatechange", () => {
+      if (pc.iceGatheringState === "complete") { clearTimeout(to); res(); }
+    });
+  });
+}
+function newPC() {
+  const p = new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+  p.onconnectionstatechange = () => {
+    netStatusEl.textContent = "连接状态：" + p.connectionState;
+    if (p.connectionState === "failed") {
+      netStatusEl.textContent = "连接失败：确认两台设备在同一 WiFi、配对码复制完整，再重试";
+    }
+  };
+  return p;
+}
+function bindChannel(ch) {
+  dc = ch;
+  dc.onopen = () => {
+    netReady = true;
+    netStatusEl.textContent = "已连接，开打！你是" + (netRole === "host" ? "房主（左拍，W/S 或拖动）" : "客人（右拍，↑/↓ 或拖动）");
+    resetGame(); running = true; paused = false;
+    setStatus("0 : 0");
+  };
+  dc.onclose = () => { netReady = false; netStatusEl.textContent = "连接已断开"; };
+  dc.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch (_) { return; }
+    if (netRole === "guest" && m.t === "state") {
+      ball.x = m.x; ball.y = m.y; leftY = m.ly;
+      scoreL = m.sl; scoreR = m.sr;
+      if (m.over && !over) { over = true; setStatus("比赛结束 " + scoreL + " : " + scoreR); }
+      if (!m.over) { over = false; setStatus(scoreL + " : " + scoreR); }
+    } else if (netRole === "host" && m.t === "paddle") {
+      rightY = clampPaddle(m.y);
+    }
+  };
+}
+function sendNet(obj) {
+  if (dc && dc.readyState === "open") dc.send(JSON.stringify(obj));
+}
+document.getElementById("hostBtn").onclick = async () => {
+  netRole = "host"; netReady = false;
+  pc = newPC();
+  bindChannel(pc.createDataChannel("game"));
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  document.getElementById("codeOut").value = encodeDesc(pc.localDescription);
+  netStatusEl.textContent = "邀请码已生成，发给对方；等对方回的应答码";
+};
+document.getElementById("joinBtn").onclick = async () => {
+  const code = document.getElementById("codeIn").value;
+  if (!code.trim()) { netStatusEl.textContent = "先粘贴房主的邀请码"; return; }
+  netRole = "guest"; netReady = false;
+  pc = newPC();
+  pc.ondatachannel = e => bindChannel(e.channel);
+  try {
+    await pc.setRemoteDescription(decodeDesc(code));
+  } catch (_) { netStatusEl.textContent = "邀请码不对，检查是否复制完整"; return; }
+  await pc.setLocalDescription(await pc.createAnswer());
+  await waitIce(pc);
+  document.getElementById("ansOut").value = encodeDesc(pc.localDescription);
+  netStatusEl.textContent = "应答码已生成，发回给房主，等房主完成连接";
+};
+document.getElementById("finishBtn").onclick = async () => {
+  const code = document.getElementById("codeIn").value;
+  if (!pc || netRole !== "host") { netStatusEl.textContent = "房主先点“创建房间”"; return; }
+  if (!code.trim()) { netStatusEl.textContent = "先粘贴客人回的应答码"; return; }
+  try {
+    await pc.setRemoteDescription(decodeDesc(code));
+    netStatusEl.textContent = "正在连接…";
+  } catch (_) { netStatusEl.textContent = "应答码不对，检查是否复制完整"; }
+};
+async function copyText(id, label) {
+  const v = document.getElementById(id).value;
+  if (!v) { netStatusEl.textContent = label + "还没生成"; return; }
+  try { await navigator.clipboard.writeText(v); netStatusEl.textContent = label + "已复制"; }
+  catch (_) {
+    const el = document.getElementById(id); el.select();
+    document.execCommand("copy");
+    netStatusEl.textContent = label + "已复制";
+  }
+}
+document.getElementById("copyBtn").onclick = () => copyText("codeOut", "邀请码");
+document.getElementById("copyAnsBtn").onclick = () => copyText("ansOut", "应答码");
+</script>
+</body>
+</html>
