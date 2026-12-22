@@ -253,7 +253,7 @@ const statusEl = document.getElementById("status"), netStatusEl = document.getEl
 const COLORS = ["#7fb069", "#c9544a", "#5b8e7d", "#d9a05b"];
 const NAMES = ["炸裂眼泪花", "红坦克", "青坦克", "黄坦克"];
 let mode = "ai", aiCount = 2;
-let walls = [], tanks = [], bullets = [], powerups = [], beams = [];
+let walls = [], tanks = [], bullets = [], powerups = [], beams = [], particles = [], shakeT = 0;
 let running = false, roundOver = false, roundTimer = 0, powerTimer = 4, lastT = 0;
 let keys = {}, joy = { x: 0, y: 0, active: false }, firing = false;
 let controlMode = "joy";
@@ -329,7 +329,7 @@ function spawnTanks(n, keepScores) {
       cool: 0, weapon: null, weaponT: 0, aiT: 0, aiDir: 0, aiFire: 0
     });
   }
-  bullets = []; powerups = []; beams = []; powerTimer = 4;
+  bullets = []; powerups = []; beams = []; particles = []; powerTimer = 4;
 }
 function playerCount() {
   if (mode === "ai") return 1 + aiCount;
@@ -438,9 +438,26 @@ function rayCircle(px, py, dx, dy, cx, cy, r) {
   if (d2 > r*r) return null;
   return proj - Math.sqrt(r*r - d2);
 }
+function explode(t) {
+  const cols = ["#f2c14e", "#e07b39", "#c9544a", "#f2ede3"];
+  for (let i = 0; i < 30; i++) {
+    const a = Math.random() * Math.PI * 2;
+    const sp = 40 + Math.random() * 230;
+    particles.push({
+      x: t.x, y: t.y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+      r: 2.5 + Math.random() * 5, life: 0.55 + Math.random() * 0.45, maxLife: 1,
+      color: i % 4 === 3 ? (settings.tankModel === "classic"
+        ? ["#19c219","#e02020","#2222dd","#333333"][t.id] : COLORS[t.id])
+        : cols[i % 3]
+    });
+  }
+  particles.push({ ring: true, x: t.x, y: t.y, r: 8, life: 0.45, maxLife: 0.45, color: "#f2c14e" });
+  shakeT = 0.28;
+}
 function killTank(t) {
   if (!t.alive) return;
   t.alive = false;
+  explode(t);
   const alive = tanks.filter(o => o.alive);
   if (alive.length <= 1 && !roundOver) {
     roundOver = true; roundTimer = 2.2;
@@ -495,6 +512,7 @@ function step(dt) {
   if (!running) return;
   if (mode === "net" && netRole === "guest") {
     sendInput();
+    updateParticles(dt);
     return;
   }
   if (roundOver) {
@@ -584,10 +602,61 @@ function step(dt) {
     beams[i].t -= dt;
     if (beams[i].t <= 0) beams.splice(i, 1);
   }
+  updateParticles(dt);
   if (mode === "net" && netRole === "host") broadcastState();
 }
 
+function updateParticles(dt) {
+  if (shakeT > 0) shakeT -= dt;
+  for (let i = particles.length-1; i >= 0; i--) {
+    const pt = particles[i];
+    pt.life -= dt;
+    if (pt.life <= 0) { particles.splice(i, 1); continue; }
+    if (pt.ring) { pt.r += 260 * dt; continue; }
+    pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+    pt.vx *= (1 - 2.6 * dt); pt.vy *= (1 - 2.6 * dt);
+  }
+}
+
 // ---------- draw ----------
+// weapon logo icons drawn with shapes, no text
+function drawWeaponIcon(type, x, y, scale, color) {
+  ctx.save();
+  ctx.translate(x, y); ctx.scale(scale, scale);
+  ctx.fillStyle = color; ctx.strokeStyle = color;
+  if (type === "shotgun") {
+    // fan of pellets
+    ctx.lineWidth = 2; ctx.lineCap = "round";
+    for (let i = -2; i <= 2; i++) {
+      const a = -Math.PI/2 + i * 0.42;
+      ctx.beginPath();
+      ctx.moveTo(0, 8);
+      ctx.lineTo(Math.cos(a) * 7, 8 + Math.sin(a) * 7);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(Math.cos(a) * 11, 8 + Math.sin(a) * 11, 2.6, 0, Math.PI*2);
+      ctx.fill();
+    }
+    ctx.beginPath(); ctx.arc(0, 9, 3, 0, Math.PI*2); ctx.fill();
+  } else if (type === "laser") {
+    // lightning bolt
+    ctx.beginPath();
+    ctx.moveTo(3, -12); ctx.lineTo(-6, 2); ctx.lineTo(-0.5, 2);
+    ctx.lineTo(-3, 12); ctx.lineTo(6, -2); ctx.lineTo(0.5, -2);
+    ctx.closePath(); ctx.fill();
+  } else {
+    // rapid: three bullets
+    for (let i = -1; i <= 1; i++) {
+      const bx = i * 7.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 2.6, 10); ctx.lineTo(bx - 2.6, -3);
+      ctx.quadraticCurveTo(bx - 2.6, -9, bx, -12);
+      ctx.quadraticCurveTo(bx + 2.6, -9, bx + 2.6, -3);
+      ctx.lineTo(bx + 2.6, 10); ctx.closePath(); ctx.fill();
+    }
+  }
+  ctx.restore();
+}
 const THEMES = {
   dark:  { bg: "#3a414d", wall: "#e8e4dc", grid: "rgba(232,228,220,.06)" },
   grass: { bg: "#49663f", wall: "#e9e4c3", grid: "rgba(255,255,240,.07)" },
@@ -597,33 +666,35 @@ const THEMES = {
 function draw() {
   const theme = THEMES[settings.mapTheme] || THEMES.dark;
   ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shakeT > 0) {
+    const m = shakeT * 16;
+    ctx.translate((Math.random()-0.5) * m, (Math.random()-0.5) * m);
+  }
   ctx.fillStyle = theme.bg; ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = theme.grid; ctx.lineWidth = 1;
   for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*CELL,0); ctx.lineTo(x*CELL,H); ctx.stroke(); }
   for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*CELL); ctx.lineTo(W,y*CELL); ctx.stroke(); }
   ctx.strokeStyle = theme.wall; ctx.lineWidth = 5; ctx.lineCap = "round";
   for (const w of walls) { ctx.beginPath(); ctx.moveTo(w.x1,w.y1); ctx.lineTo(w.x2,w.y2); ctx.stroke(); }
-  // powerups, style by setting
+  // powerups: logo icon inside badge/square/ring, no text
   for (const p of powerups) {
-    const label = {shotgun:"散",laser:"激",rapid:"连"}[p.type];
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
     if (settings.weaponStyle === "square") {
       ctx.fillStyle = "#d9a05b";
-      ctx.beginPath(); ctx.roundRect(p.x-15, p.y-15, 30, 30, 7); ctx.fill();
-      ctx.fillStyle = "#2b3038"; ctx.font = "700 16px sans-serif";
-      ctx.fillText(label, p.x, p.y+1);
+      ctx.beginPath(); ctx.roundRect(p.x-16, p.y-16, 32, 32, 7); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 2; ctx.stroke();
+      drawWeaponIcon(p.type, p.x, p.y, 1, "#2b3038");
     } else if (settings.weaponStyle === "ring") {
       ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 3.5;
-      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.stroke();
-      ctx.fillStyle = "rgba(242,193,78,.25)";
-      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = "#fff7e0"; ctx.font = "700 15px sans-serif";
-      ctx.fillText(label, p.x, p.y+1);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI*2); ctx.stroke();
+      ctx.fillStyle = "rgba(242,193,78,.22)";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 17, 0, Math.PI*2); ctx.fill();
+      drawWeaponIcon(p.type, p.x, p.y, 1, "#fff3cf");
     } else {
       ctx.fillStyle = "#f2ede3";
-      ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2); ctx.fill();
-      ctx.fillStyle = "#2b3038"; ctx.font = "700 15px sans-serif";
-      ctx.fillText(label, p.x, p.y+1);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.fill();
+      ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 2; ctx.stroke();
+      drawWeaponIcon(p.type, p.x, p.y, 1, "#2b3038");
     }
   }
   // beams
@@ -680,10 +751,23 @@ function draw() {
     ctx.font = "600 15px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(NAMES[i] + " " + t.score, t.x, t.y - 30);
     if (t.weapon) {
-      ctx.fillStyle = theme.light ? "#b97a1e" : "#e9c48f"; ctx.font = "600 13px sans-serif";
-      ctx.fillText({shotgun:"散弹",laser:"激光",rapid:"连发"}[t.weapon], t.x, t.y + 36);
+      drawWeaponIcon(t.weapon, t.x, t.y + 34, 0.85,
+                     theme.light ? "#b97a1e" : "#e9c48f");
     }
   });
+  // explosion particles on top
+  for (const pt of particles) {
+    const alpha = Math.max(0, pt.life / (pt.maxLife || 1));
+    if (pt.ring) {
+      ctx.strokeStyle = pt.color; ctx.globalAlpha = alpha * 0.9; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r, 0, Math.PI*2); ctx.stroke();
+    } else {
+      ctx.fillStyle = pt.color; ctx.globalAlpha = alpha;
+      ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (0.4 + 0.6 * alpha), 0, Math.PI*2); ctx.fill();
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
 }
 function loop(ts) {
   const dt = Math.min(0.033, (ts - lastT)/1000 || 0.016);
@@ -904,8 +988,10 @@ document.getElementById("joinBtn").onclick = async () => {
     myDC.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
       if (m.t !== "state") return;
+      const prevAlive = tanks.filter(t => t.alive).length;
       walls = m.walls; tanks = m.tanks; bullets = m.bullets;
-      powerups = m.powerups; beams = m.beams;
+      powerups = m.powerups; beams = m.beams; particles = m.particles || [];
+      if (tanks.filter(t => t.alive).length < prevAlive) shakeT = 0.28;
       if (m.status) setStatus(m.status);
     };
   };
@@ -946,7 +1032,7 @@ function broadcastState() {
     t: "state", walls,
     tanks: tanks.map(t => ({id:t.id,x:t.x,y:t.y,a:t.a,alive:t.alive,score:t.score,weapon:t.weapon})),
     bullets: bullets.map(b => ({x:b.x,y:b.y})),
-    powerups, beams,
+    powerups, beams, particles,
     status: statusEl.textContent
   });
   for (const g of guests)
