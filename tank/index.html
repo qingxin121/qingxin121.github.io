@@ -6,14 +6,23 @@
 <title>坦克动荡 · 网页版</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root {
+    --joy: clamp(92px, 24vmin, 148px);          /* 摇杆直径，随设备比例缩放 */
+    --knob: calc(var(--joy) * 0.44);
+    --dcell: clamp(40px, 10vmin, 60px);          /* MC 方向键单格 */
+    --fire: clamp(74px, 18vmin, 108px);          /* 射击按钮 */
+    --fire-sm: clamp(60px, 14.5vmin, 86px);      /* 双人同屏射击按钮 */
+    --gap: clamp(10px, 2.6vmin, 20px);
+    --pad: clamp(10px, 2.2vmin, 18px);
+  }
   body { background: #2b3038; color: #e8e4dc; font-family: "PingFang SC","Microsoft YaHei",sans-serif;
          min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 6px 6px 10px; }
-  #topbar { width: min(98vw, 900px, 140vh); display: flex; align-items: center;
+  #topbar { width: min(98vw, 900px, calc((100dvh - 62px) * 1.5)); display: flex; align-items: center;
             justify-content: space-between; padding: 2px 2px 6px; }
   h1 { font-size: 19px; letter-spacing: 3px; }
   #topbar .btns { display: flex; gap: 8px; }
   #topbar button { padding: 7px 14px; font-size: 14px; }
-  #wrap { width: min(98vw, 900px, 140vh); position: relative; }
+  #wrap { width: min(98vw, 900px, calc((100dvh - 62px) * 1.5)); position: relative; }
   #settings { position: fixed; inset: 0; background: rgba(20,23,28,.72); display: none;
               align-items: flex-start; justify-content: center; z-index: 50; overflow-y: auto; }
   #settings.open { display: flex; }
@@ -37,30 +46,30 @@
              border-radius: 10px; padding: 8px; font-size: 12px; word-break: break-all; resize: vertical; }
   .keys { text-align: center; color: #8d96a6; font-size: 13px; margin-top: 8px; line-height: 1.7; }
   /* touch controls */
-  #touch { position: absolute; left: 0; right: 0; bottom: 6px; display: flex;
-           justify-content: space-between; padding: 0 14px; pointer-events: none; }
-  .joyBase { width: 118px; height: 118px; border-radius: 50%; background: rgba(232,228,220,.10);
+  #touch { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom));
+           display: flex; justify-content: space-between; padding: 0 var(--pad); pointer-events: none; }
+  .joyBase { width: var(--joy); height: var(--joy); border-radius: 50%; background: rgba(232,228,220,.10);
              border: 2px solid rgba(232,228,220,.35); position: relative; pointer-events: auto; touch-action: none; }
-  .joyKnob { width: 52px; height: 52px; border-radius: 50%; background: rgba(217,160,91,.85);
-             position: absolute; left: 33px; top: 33px; }
-  #touch.local { justify-content: flex-start; gap: 18px; }
-  #touch.local #fireBtn { width: 78px; height: 78px; font-size: 15px; }
-  #p2Controls { position: absolute; right: 14px; bottom: 6px; display: none;
-                gap: 18px; align-items: flex-end; z-index: 6; }
+  .joyKnob { width: var(--knob); height: var(--knob); border-radius: 50%; background: rgba(217,160,91,.85);
+             position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
+  #touch.local { justify-content: flex-start; gap: var(--gap); }
+  #touch.local #fireBtn { width: var(--fire-sm); height: var(--fire-sm); font-size: clamp(13px, 3.4vmin, 16px); }
+  #p2Controls { position: absolute; right: var(--pad); bottom: max(6px, env(safe-area-inset-bottom));
+                display: none; gap: var(--gap); align-items: flex-end; z-index: 6; }
   #p2Controls.show { display: flex; }
-  #fireBtn2 { width: 78px; height: 78px; border-radius: 50%; background: rgba(91,142,125,.9);
-              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 15px; font-weight: 700;
+  #fireBtn2 { width: var(--fire-sm); height: var(--fire-sm); border-radius: 50%; background: rgba(91,142,125,.9);
+              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: clamp(13px, 3.4vmin, 16px); font-weight: 700;
               pointer-events: auto; touch-action: none; }
   #fireBtn2:active { background: rgba(91,142,125,1); }
-  #fireBtn { width: 96px; height: 96px; border-radius: 50%; background: rgba(201,84,74,.85);
-             border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 19px; font-weight: 700;
+  #fireBtn { width: var(--fire); height: var(--fire); border-radius: 50%; background: rgba(201,84,74,.85);
+             border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: clamp(16px, 4.4vmin, 21px); font-weight: 700;
              pointer-events: auto; touch-action: none; align-self: flex-end; }
   #fireBtn:active { background: rgba(201,84,74,1); }
-  .dpad { display: none; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px);
-          gap: 4px; pointer-events: auto; }
+  .dpad { display: none; grid-template-columns: repeat(3, var(--dcell));
+          grid-template-rows: repeat(3, var(--dcell)); gap: clamp(3px, .8vmin, 6px); pointer-events: auto; }
   .dpad button { border-radius: 12px; background: rgba(232,228,220,.14);
                  border: 2px solid rgba(232,228,220,.35); color: #e8e4dc;
-                 font-size: 22px; padding: 0; touch-action: none; }
+                 font-size: clamp(17px, 4.6vmin, 24px); padding: 0; touch-action: none; }
   .dpad button.pressed { background: rgba(217,160,91,.85); color: #2b3038; }
   .dUp { grid-area: 1 / 2; } .dLeft { grid-area: 2 / 1; }
   .dRight { grid-area: 2 / 3; } .dDown { grid-area: 3 / 2; }
@@ -566,14 +575,14 @@ function makeJoystick(baseId, knobId, state) {
     const max = r.width/2 - 10, d = Math.hypot(dx, dy);
     if (d > max) { dx = dx/d*max; dy = dy/d*max; }
     state.x = dx/max; state.y = dy/max; state.active = true;
-    knob.style.left = (33 + dx) + "px"; knob.style.top = (33 + dy) + "px";
+    knob.style.transform = `translate(calc(-50% + ${dx}px), calc(-50% + ${dy}px))`;
   }
   base.addEventListener("pointerdown", e => { pid = e.pointerId; base.setPointerCapture(e.pointerId); move(e); });
   base.addEventListener("pointermove", e => { if (e.pointerId === pid) move(e); });
   function end(e) {
     if (e.pointerId !== pid) return;
     pid = null; state.x = 0; state.y = 0; state.active = false;
-    knob.style.left = "33px"; knob.style.top = "33px";
+    knob.style.transform = "translate(-50%, -50%)";
   }
   base.addEventListener("pointerup", end);
   base.addEventListener("pointercancel", end);
