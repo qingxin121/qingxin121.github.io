@@ -181,6 +181,7 @@
     <button data-set="mapTheme" data-val="dark">深灰</button>
     <button data-set="mapTheme" data-val="grass">草原</button>
     <button data-set="mapTheme" data-val="sand">沙漠</button>
+    <button data-set="mapTheme" data-val="original">原版白</button>
   </div>
   <div class="setLabel">每局结束换不换地图</div>
   <div class="row" style="justify-content:flex-start">
@@ -190,7 +191,7 @@
 
   <div class="setLabel">坦克建模</div>
   <div class="row" style="justify-content:flex-start">
-    <button data-set="tankModel" data-val="classic">经典</button>
+    <button data-set="tankModel" data-val="classic">原版</button>
     <button data-set="tankModel" data-val="heavy">重型</button>
     <button data-set="tankModel" data-val="light">轻型</button>
   </div>
@@ -590,7 +591,8 @@ function step(dt) {
 const THEMES = {
   dark:  { bg: "#3a414d", wall: "#e8e4dc", grid: "rgba(232,228,220,.06)" },
   grass: { bg: "#49663f", wall: "#e9e4c3", grid: "rgba(255,255,240,.07)" },
-  sand:  { bg: "#c8ab77", wall: "#5d4a2f", grid: "rgba(93,74,47,.12)" }
+  sand:  { bg: "#c8ab77", wall: "#5d4a2f", grid: "rgba(93,74,47,.12)" },
+  original: { bg: "#f4f4f4", wall: "#444444", grid: "rgba(0,0,0,.05)", light: true }
 };
 function draw() {
   const theme = THEMES[settings.mapTheme] || THEMES.dark;
@@ -643,7 +645,9 @@ function draw() {
     }
     ctx.save();
     ctx.translate(t.x, t.y); ctx.rotate(t.a);
-    ctx.fillStyle = COLORS[i];
+    const ORIG_COLORS = ["#19c219", "#e02020", "#2222dd", "#333333"];
+    ctx.fillStyle = settings.tankModel === "classic" ? ORIG_COLORS[i] : COLORS[i];
+    ctx.strokeStyle = "rgba(0,0,0,.85)"; ctx.lineWidth = 2.5;
     if (settings.tankModel === "heavy") {
       ctx.fillRect(-21, -17, 42, 34);                       // hull
       ctx.fillStyle = "rgba(0,0,0,.35)";
@@ -661,19 +665,22 @@ function draw() {
       ctx.beginPath(); ctx.arc(-3, 0, 9, 0, Math.PI*2); ctx.fill(); // small turret
       ctx.fillRect(4, -2.5, 32, 5);                          // long barrel
     } else {
-      ctx.fillRect(-19, -15, 38, 30);            // hull
-      ctx.fillStyle = "rgba(0,0,0,.28)";
-      ctx.fillRect(-19, -19, 38, 7); ctx.fillRect(-19, 12, 38, 7); // tracks
-      ctx.fillStyle = COLORS[i];
-      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill(); // turret
-      ctx.fillRect(8, -3.5, 24, 7);              // barrel
+      // 原版建模：纯色车身 + 黑描边 + 圆形炮塔 + 短炮管（照原版截图）
+      ctx.fillRect(-17, -13.5, 34, 27);          // hull
+      ctx.strokeRect(-17, -13.5, 34, 27);
+      ctx.fillRect(6, -3, 17, 6);                // barrel
+      ctx.strokeRect(6, -3, 17, 6);
+      ctx.beginPath(); ctx.arc(0, 0, 10, 0, Math.PI*2); ctx.fill(); // turret
+      ctx.stroke();
+      ctx.fillStyle = "rgba(0,0,0,.35)";         // turret center dot
+      ctx.beginPath(); ctx.arc(0, 0, 3, 0, Math.PI*2); ctx.fill();
     }
     ctx.restore();
-    ctx.fillStyle = "rgba(242,237,227,.95)";
+    ctx.fillStyle = theme.light ? "rgba(30,30,30,.9)" : "rgba(242,237,227,.95)";
     ctx.font = "600 15px sans-serif"; ctx.textAlign = "center";
     ctx.fillText(NAMES[i] + " " + t.score, t.x, t.y - 30);
     if (t.weapon) {
-      ctx.fillStyle = "#e9c48f"; ctx.font = "600 13px sans-serif";
+      ctx.fillStyle = theme.light ? "#b97a1e" : "#e9c48f"; ctx.font = "600 13px sans-serif";
       ctx.fillText({shotgun:"散弹",laser:"激光",rapid:"连发"}[t.weapon], t.x, t.y + 36);
     }
   });
