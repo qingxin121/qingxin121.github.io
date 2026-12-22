@@ -47,6 +47,14 @@
              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 19px; font-weight: 700;
              pointer-events: auto; touch-action: none; align-self: flex-end; }
   #fireBtn:active { background: rgba(201,84,74,1); }
+  #dpad { display: none; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(3, 52px);
+          gap: 4px; pointer-events: auto; }
+  #dpad button { border-radius: 12px; background: rgba(232,228,220,.14);
+                 border: 2px solid rgba(232,228,220,.35); color: #e8e4dc;
+                 font-size: 22px; padding: 0; touch-action: none; }
+  #dpad button.pressed { background: rgba(217,160,91,.85); color: #2b3038; }
+  #dUp { grid-area: 1 / 2; } #dLeft { grid-area: 2 / 1; }
+  #dRight { grid-area: 2 / 3; } #dDown { grid-area: 3 / 2; }
 </style>
 </head>
 <body>
@@ -61,6 +69,12 @@
   <canvas id="game" width="864" height="576"></canvas>
   <div id="touch">
     <div id="joyBase"><div id="joyKnob"></div></div>
+    <div id="dpad">
+      <button id="dUp">▲</button>
+      <button id="dLeft">◀</button>
+      <button id="dRight">▶</button>
+      <button id="dDown">▼</button>
+    </div>
     <button id="fireBtn">射击</button>
   </div>
   <div id="status">点开始，或打开 ⚙ 设置选模式</div>
@@ -81,6 +95,11 @@
       <button data-ai="2" class="on">2</button>
       <button data-ai="3">3</button>
     </div>
+  </div>
+  <div class="setLabel">控制方式（本机选择，联机各选各的）</div>
+  <div class="row" style="justify-content:flex-start">
+    <button id="ctlJoy" class="on">左摇杆</button>
+    <button id="ctlDpad">MC 方向键</button>
   </div>
   <div class="setLabel">对局</div>
   <div class="row" style="justify-content:flex-start">
@@ -120,6 +139,22 @@ let mode = "ai", aiCount = 2;
 let walls = [], tanks = [], bullets = [], powerups = [], beams = [];
 let running = false, roundOver = false, roundTimer = 0, powerTimer = 4, lastT = 0;
 let keys = {}, joy = { x: 0, y: 0, active: false }, firing = false;
+let controlMode = "joy";
+try { controlMode = localStorage.getItem("tankControl") || "joy"; } catch (_) {}
+const dpadPressed = new Set();
+function moveVector() {
+  if (controlMode === "dpad") {
+    let x = 0, y = 0;
+    if (dpadPressed.has("left")) x -= 1;
+    if (dpadPressed.has("right")) x += 1;
+    if (dpadPressed.has("up")) y -= 1;
+    if (dpadPressed.has("down")) y += 1;
+    if (x || y) { const d = Math.hypot(x, y); return { x: x/d, y: y/d }; }
+    return null;
+  }
+  if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) return { x: joy.x, y: joy.y };
+  return null;
+}
 
 function setStatus(t) { statusEl.textContent = t; }
 
@@ -298,8 +333,8 @@ function humanInput(id) {
   // returns {jx, jy, fire, steer} steer: -1/0/1 rotate, move: -1/0/1
   if (mode === "net" && netRole === "guest") return null;
   if (id === 0) {
-    if (joy.active && Math.hypot(joy.x, joy.y) > 0.25)
-      return { jx: joy.x, jy: joy.y, fire: firing };
+    const mv = moveVector();
+    if (mv) return { jx: mv.x, jy: mv.y, fire: firing };
     return { steer: (keys["a"]?-1:0) + (keys["d"]?1:0),
              move: (keys["w"]?1:0) + (keys["s"]?-1:0),
              fire: firing || !!keys[" "] };
@@ -359,20 +394,23 @@ function step(dt) {
     if (t.weaponT > 0) { t.weaponT -= dt; if (t.weaponT <= 0 && t.weapon === "rapid") t.weapon = null; }
     let inp = humanInput(t.id);
     if (!inp) inp = aiInput(t, dt);
-    const TURN = 3.4, SPEED = 155;
+    const SPEED = 155;
     if (inp.jx !== undefined && (inp.jx || inp.jy)) {
       const want = Math.atan2(inp.jy, inp.jx);
       let diff = want - t.a;
       while (diff > Math.PI) diff -= Math.PI*2;
       while (diff < -Math.PI) diff += Math.PI*2;
-      t.a += Math.max(-TURN*dt, Math.min(TURN*dt, diff));
+      const turnRate = 6.2; // 转弯更快，贴手
+      t.a += Math.max(-turnRate*dt, Math.min(turnRate*dt, diff));
       const mag = Math.min(1, Math.hypot(inp.jx, inp.jy));
-      if (Math.abs(diff) < 1.2) {
-        t.x += Math.cos(t.a) * SPEED * mag * dt;
-        t.y += Math.sin(t.a) * SPEED * mag * dt;
-      }
+      // 转弯时不停下：角度差越大速度越慢，走弧线
+      const align = Math.max(0, Math.cos(diff));
+      const spd = SPEED * mag * (0.35 + 0.65 * align);
+      t.x += Math.cos(t.a) * spd * dt;
+      t.y += Math.sin(t.a) * spd * dt;
     } else {
-      t.a += (inp.steer || 0) * TURN * dt;
+      const turnRate = inp.ai ? 3.4 : 4.4;
+      t.a += (inp.steer || 0) * turnRate * dt;
       t.x += Math.cos(t.a) * SPEED * (inp.move || 0) * dt;
       t.y += Math.sin(t.a) * SPEED * (inp.move || 0) * dt;
     }
@@ -518,6 +556,27 @@ fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); firing = true
 fireBtn.addEventListener("pointerup", () => { firing = false; });
 fireBtn.addEventListener("pointercancel", () => { firing = false; });
 fireBtn.addEventListener("pointerleave", () => { firing = false; });
+
+const dpadEl = document.getElementById("dpad");
+[["dUp","up"],["dDown","down"],["dLeft","left"],["dRight","right"]].forEach(([id, dir]) => {
+  const b = document.getElementById(id);
+  const on = e => { e.preventDefault(); dpadPressed.add(dir); b.classList.add("pressed"); };
+  const off = () => { dpadPressed.delete(dir); b.classList.remove("pressed"); };
+  b.addEventListener("pointerdown", on);
+  b.addEventListener("pointerup", off);
+  b.addEventListener("pointercancel", off);
+  b.addEventListener("pointerleave", off);
+});
+function applyControlMode() {
+  joyBase.style.display = controlMode === "joy" ? "block" : "none";
+  dpadEl.style.display = controlMode === "dpad" ? "grid" : "none";
+  document.getElementById("ctlJoy").classList.toggle("on", controlMode === "joy");
+  document.getElementById("ctlDpad").classList.toggle("on", controlMode === "dpad");
+  try { localStorage.setItem("tankControl", controlMode); } catch (_) {}
+}
+document.getElementById("ctlJoy").onclick = () => { controlMode = "joy"; applyControlMode(); };
+document.getElementById("ctlDpad").onclick = () => { controlMode = "dpad"; applyControlMode(); };
+applyControlMode();
 
 // ---------- ui ----------
 const modeBtns = { ai: "mAI", local: "mLocal", net: "mNet" };
@@ -666,7 +725,8 @@ function sendInput() {
   inputTick = now;
   if (!myDC || myDC.readyState !== "open") return;
   let inp;
-  if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) inp = { jx: joy.x, jy: joy.y, fire: firing };
+  const mv = moveVector();
+  if (mv) inp = { jx: mv.x, jy: mv.y, fire: firing };
   else inp = { steer: (keys["a"]?-1:0)+(keys["d"]?1:0),
                move: (keys["w"]?1:0)+(keys["s"]?-1:0),
                fire: firing || !!keys[" "] };
