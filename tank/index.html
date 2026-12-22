@@ -7,18 +7,30 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   body { background: #2b3038; color: #e8e4dc; font-family: "PingFang SC","Microsoft YaHei",sans-serif;
-         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 12px 8px 24px; }
-  h1 { font-size: 22px; letter-spacing: 4px; margin: 4px 0 2px; }
-  .sub { color: #a9b0bc; font-size: 13px; margin-bottom: 10px; text-align: center; }
-  #wrap { width: min(98vw, 900px); position: relative; }
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 6px 6px 10px; }
+  #topbar { width: min(98vw, 900px, 140vh); display: flex; align-items: center;
+            justify-content: space-between; padding: 2px 2px 6px; }
+  h1 { font-size: 19px; letter-spacing: 3px; }
+  #topbar .btns { display: flex; gap: 8px; }
+  #topbar button { padding: 7px 14px; font-size: 14px; }
+  #wrap { width: min(98vw, 900px, 140vh); position: relative; }
+  #settings { position: fixed; inset: 0; background: rgba(20,23,28,.72); display: none;
+              align-items: flex-start; justify-content: center; z-index: 50; overflow-y: auto; }
+  #settings.open { display: flex; }
+  #settingsCard { background: #343b46; border-radius: 16px; padding: 18px; margin: 5vh 12px;
+                  width: min(94vw, 560px); box-shadow: 0 16px 50px rgba(0,0,0,.5); }
+  #settingsCard h2 { font-size: 18px; letter-spacing: 2px; }
+  .setHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+  .setLabel { color: #a9b0bc; font-size: 13px; margin: 14px 0 4px; }
   canvas { width: 100%; aspect-ratio: 3/2; background: #3a414d; border-radius: 12px; display: block;
            box-shadow: 0 12px 40px rgba(0,0,0,.35); touch-action: none; }
-  #status { text-align: center; font-size: 15px; min-height: 22px; margin: 8px 0 2px; color: #e9c48f; }
+  #status { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 15px;
+            color: #e9c48f; pointer-events: none; text-shadow: 0 1px 4px rgba(0,0,0,.8); z-index: 5; }
   .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
   button { background: #454e5e; color: #e8e4dc; border: 1px solid #5a6579; border-radius: 999px;
            padding: 9px 16px; font-size: 15px; cursor: pointer; }
   button.on { background: #d9a05b; color: #2b3038; border-color: #d9a05b; font-weight: 600; }
-  #panel { background: #343b46; border-radius: 12px; padding: 14px 16px; margin-top: 6px; display: none; }
+  #panel { background: #2b3038; border-radius: 12px; padding: 12px 14px; margin-top: 6px; display: none; }
   #panel h2 { font-size: 16px; margin-bottom: 8px; }
   #panel p { font-size: 13.5px; color: #c4cad4; line-height: 1.65; margin: 6px 0; }
   textarea { width: 100%; height: 56px; background: #2b3038; color: #e8e4dc; border: 1px solid #5a6579;
@@ -38,33 +50,45 @@
 </style>
 </head>
 <body>
-<h1>坦克动荡</h1>
-<div class="sub">迷宫对轰 · 子弹反弹 · 左摇杆移动，右按钮射击</div>
+<div id="topbar">
+  <h1>坦克动荡</h1>
+  <div class="btns">
+    <button id="startBtn">开始</button>
+    <button id="settingsBtn">⚙ 设置</button>
+  </div>
+</div>
 <div id="wrap">
   <canvas id="game" width="864" height="576"></canvas>
   <div id="touch">
     <div id="joyBase"><div id="joyKnob"></div></div>
     <button id="fireBtn">射击</button>
   </div>
-  <div id="status">选模式，点开始</div>
-  <div class="row">
+  <div id="status">点开始，或打开 ⚙ 设置选模式</div>
+</div>
+<div id="settings">
+ <div id="settingsCard">
+  <div class="setHead"><h2>设置</h2><button id="closeSettings">✕ 关闭</button></div>
+  <div class="setLabel">模式</div>
+  <div class="row" style="justify-content:flex-start">
     <button id="mAI" class="on">单人 vs 电脑</button>
     <button id="mLocal">双人同屏</button>
     <button id="mNet">局域网联机</button>
   </div>
-  <div class="row" id="aiRow">
-    <span style="align-self:center;color:#a9b0bc;font-size:14px">电脑数量</span>
-    <button data-ai="1">1</button>
-    <button data-ai="2" class="on">2</button>
-    <button data-ai="3">3</button>
+  <div id="aiRow">
+    <div class="setLabel">电脑数量</div>
+    <div class="row" style="justify-content:flex-start">
+      <button data-ai="1">1</button>
+      <button data-ai="2" class="on">2</button>
+      <button data-ai="3">3</button>
+    </div>
   </div>
-  <div class="row">
-    <button id="startBtn">开始</button>
+  <div class="setLabel">对局</div>
+  <div class="row" style="justify-content:flex-start">
     <button id="resetBtn">重开比分</button>
   </div>
   <div id="panel">
     <h2>局域网联机（2-4 人，同一 WiFi）</h2>
-    <p>房主当中心，每位客人都要和房主交换一次配对码。房主每邀请一位客人，点一次“生成邀请码”；客人粘贴邀请码点“加入”，把应答码发回房主；房主粘贴应答码点“完成连接”。人齐了房主点上面的“开始”。</p>
+    <p>房主当中心，每位客人都要和房主交换一次配对码。房主每邀请一位客人，点一次“生成邀请码”；客人粘贴邀请码点“加入”，把应答码发回房主；房主粘贴应答码点“完成连接”。人齐了关掉设置，点右上角“开始”。</p>
     <div class="row" style="justify-content:flex-start">
       <button id="hostBtn">生成邀请码（房主）</button>
       <button id="copyBtn">复制邀请码</button>
@@ -79,10 +103,11 @@
     <textarea id="ansOut" placeholder="应答码生成在这里" readonly></textarea>
     <p id="netStatus">未连接</p>
   </div>
-  <div class="keys">
-    键盘：1P 用 W A S D 移动、空格射击；2P 用方向键移动、回车射击<br>
+  <div class="keys" style="text-align:left">
+    左摇杆移动，右按钮射击。键盘：1P 用 W A S D 移动、空格射击；2P 用方向键移动、回车射击。<br>
     子弹碰墙反弹，也能打死自己。场上刷武器：散弹 / 激光 / 连发，压过去拾取。
   </div>
+ </div>
 </div>
 <script>
 "use strict";
@@ -500,7 +525,7 @@ function setMode(m) {
   mode = m;
   for (const k in modeBtns) document.getElementById(modeBtns[k]).classList.toggle("on", k === m);
   document.getElementById("panel").style.display = m === "net" ? "block" : "none";
-  document.getElementById("aiRow").style.display = m === "ai" ? "flex" : "none";
+  document.getElementById("aiRow").style.display = m === "ai" ? "block" : "none";
   running = false;
   if (m !== "net") { newRound(false); setStatus("点开始"); }
   else setStatus("先在下面完成联机配对");
@@ -515,7 +540,12 @@ document.querySelectorAll("#aiRow button").forEach(b => {
     if (mode === "ai" && !running) newRound(false);
   };
 });
+const settingsEl = document.getElementById("settings");
+document.getElementById("settingsBtn").onclick = () => settingsEl.classList.add("open");
+document.getElementById("closeSettings").onclick = () => settingsEl.classList.remove("open");
+settingsEl.addEventListener("click", e => { if (e.target === settingsEl) settingsEl.classList.remove("open"); });
 document.getElementById("startBtn").onclick = () => {
+  settingsEl.classList.remove("open");
   if (mode === "net") {
     if (netRole === "guest") { setStatus("等房主开始"); return; }
     if (netRole !== "host" || !guests.some(g => g.ready)) { setStatus("还没客人连接成功"); return; }
@@ -548,7 +578,7 @@ function newPC() {
 function updateNetStatus() {
   if (netRole === "host") {
     const n = guests.filter(g => g.ready).length;
-    netStatusEl.textContent = "你是房主，已连接客人 " + n + " 人（共 " + (n+1) + " 人），人齐点“开始”";
+    netStatusEl.textContent = "你是房主，已连接客人 " + n + " 人（共 " + (n+1) + " 人），人齐关掉设置点“开始”";
   }
 }
 document.getElementById("hostBtn").onclick = async () => {
