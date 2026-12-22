@@ -7,11 +7,13 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
-    --joy: clamp(92px, 24vmin, 148px);          /* 摇杆直径，随设备比例缩放 */
+    --ctlScale: 1;                               /* 玩家自调：按钮大小倍率 */
+    --ctlOpacity: .9;                            /* 玩家自调：按钮透明度 */
+    --joy: calc(clamp(92px, 24vmin, 148px) * var(--ctlScale));
     --knob: calc(var(--joy) * 0.44);
-    --dcell: clamp(40px, 10vmin, 60px);          /* MC 方向键单格 */
-    --fire: clamp(74px, 18vmin, 108px);          /* 射击按钮 */
-    --fire-sm: clamp(60px, 14.5vmin, 86px);      /* 双人同屏射击按钮 */
+    --dcell: calc(clamp(40px, 10vmin, 60px) * var(--ctlScale));
+    --fire: calc(clamp(74px, 18vmin, 108px) * var(--ctlScale));
+    --fire-sm: calc(clamp(60px, 14.5vmin, 86px) * var(--ctlScale));
     --gap: clamp(10px, 2.6vmin, 20px);
     --pad: clamp(10px, 2.2vmin, 18px);
   }
@@ -31,6 +33,11 @@
   #settingsCard h2 { font-size: 18px; letter-spacing: 2px; }
   .setHead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
   .setLabel { color: #a9b0bc; font-size: 13px; margin: 14px 0 4px; }
+  .sliderRow { display: flex; align-items: center; gap: 12px; margin: 6px 0; }
+  .sliderRow label { font-size: 14px; width: 74px; color: #c4cad4; }
+  .sliderRow input[type=range] { flex: 1; accent-color: #d9a05b; height: 28px; }
+  .sliderRow .val { width: 52px; text-align: right; font-size: 14px; color: #e9c48f; }
+  .setNote { color: #8d96a6; font-size: 12.5px; margin-top: 4px; line-height: 1.6; }
   canvas { width: 100%; aspect-ratio: 3/2; background: #3a414d; border-radius: 12px; display: block;
            box-shadow: 0 12px 40px rgba(0,0,0,.35); touch-action: none; }
   #status { position: absolute; top: 8px; left: 0; right: 0; text-align: center; font-size: 15px;
@@ -47,7 +54,8 @@
   .keys { text-align: center; color: #8d96a6; font-size: 13px; margin-top: 8px; line-height: 1.7; }
   /* touch controls */
   #touch { position: absolute; left: 0; right: 0; bottom: max(6px, env(safe-area-inset-bottom));
-           display: flex; justify-content: space-between; padding: 0 var(--pad); pointer-events: none; }
+           display: flex; justify-content: space-between; padding: 0 var(--pad); pointer-events: none;
+           opacity: var(--ctlOpacity); }
   .joyBase { width: var(--joy); height: var(--joy); border-radius: 50%; background: rgba(232,228,220,.10);
              border: 2px solid rgba(232,228,220,.35); position: relative; pointer-events: auto; touch-action: none; }
   .joyKnob { width: var(--knob); height: var(--knob); border-radius: 50%; background: rgba(217,160,91,.85);
@@ -55,7 +63,8 @@
   #touch.local { justify-content: flex-start; gap: var(--gap); }
   #touch.local #fireBtn { width: var(--fire-sm); height: var(--fire-sm); font-size: clamp(13px, 3.4vmin, 16px); }
   #p2Controls { position: absolute; right: var(--pad); bottom: max(6px, env(safe-area-inset-bottom));
-                display: none; gap: var(--gap); align-items: flex-end; z-index: 6; }
+                display: none; gap: var(--gap); align-items: flex-end; z-index: 6;
+                opacity: var(--ctlOpacity); }
   #p2Controls.show { display: flex; }
   #fireBtn2 { width: var(--fire-sm); height: var(--fire-sm); border-radius: 50%; background: rgba(91,142,125,.9);
               border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: clamp(13px, 3.4vmin, 16px); font-weight: 700;
@@ -129,6 +138,64 @@
     <button id="ctlJoy" class="on">左摇杆</button>
     <button id="ctlDpad">MC 方向键</button>
   </div>
+  <div class="setLabel">操作按钮外观</div>
+  <div class="sliderRow"><label>按钮大小</label>
+    <input type="range" id="ctlSize" min="60" max="160" step="5"><span class="val" id="ctlSizeVal"></span></div>
+  <div class="sliderRow"><label>透明度</label>
+    <input type="range" id="ctlOpacity" min="20" max="100" step="5"><span class="val" id="ctlOpacityVal"></span></div>
+
+  <div class="setLabel">散落武器 · 刷新频率</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="weaponFreq" data-val="off">不刷新</button>
+    <button data-set="weaponFreq" data-val="slow">慢</button>
+    <button data-set="weaponFreq" data-val="normal">正常</button>
+    <button data-set="weaponFreq" data-val="fast">快</button>
+  </div>
+  <div class="setLabel">散落武器 · 样式</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="weaponStyle" data-val="badge">圆徽章</button>
+    <button data-set="weaponStyle" data-val="square">方块</button>
+    <button data-set="weaponStyle" data-val="ring">光圈</button>
+  </div>
+  <div class="setLabel">散落武器 · 种类（可多选开关）</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-weapon="shotgun">散弹</button>
+    <button data-weapon="laser">激光</button>
+    <button data-weapon="rapid">连发</button>
+  </div>
+
+  <div class="setLabel">地图大小</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="mapSize" data-val="small">小地图</button>
+    <button data-set="mapSize" data-val="medium">中地图</button>
+    <button data-set="mapSize" data-val="large">大地图</button>
+  </div>
+  <div class="setLabel">地图样式 · 墙体密度</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="mapDensity" data-val="open">开阔</button>
+    <button data-set="mapDensity" data-val="classic">经典迷宫</button>
+    <button data-set="mapDensity" data-val="dense">密集</button>
+  </div>
+  <div class="setLabel">地图样式 · 配色</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="mapTheme" data-val="dark">深灰</button>
+    <button data-set="mapTheme" data-val="grass">草原</button>
+    <button data-set="mapTheme" data-val="sand">沙漠</button>
+  </div>
+  <div class="setLabel">每局结束换不换地图</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="changeMap" data-val="true">每局换新地图</button>
+    <button data-set="changeMap" data-val="false">固定同一张</button>
+  </div>
+
+  <div class="setLabel">坦克建模</div>
+  <div class="row" style="justify-content:flex-start">
+    <button data-set="tankModel" data-val="classic">经典</button>
+    <button data-set="tankModel" data-val="heavy">重型</button>
+    <button data-set="tankModel" data-val="light">轻型</button>
+  </div>
+  <p class="setNote">设置自动保存在本机。联机时地图和武器以房主设置为准；按钮外观和坦克建模各设备自己生效。地图大小/密度改动在下一局生效（没在打时立即预览）。</p>
+
   <div class="setLabel">对局</div>
   <div class="row" style="justify-content:flex-start">
     <button id="resetBtn">重开比分</button>
@@ -158,7 +225,28 @@
 </div>
 <script>
 "use strict";
-const W = 864, H = 576, COLS = 12, ROWS = 8, CELL = 72;
+const W = 864, H = 576;
+let COLS = 12, ROWS = 8, CELL = 72;
+const settings = {
+  ctlSize: 100, ctlOpacity: 90,
+  weaponFreq: "normal", weaponStyle: "badge",
+  weapons: { shotgun: true, laser: true, rapid: true },
+  mapSize: "medium", mapDensity: "classic", mapTheme: "dark",
+  changeMap: true, tankModel: "classic"
+};
+try {
+  const saved = JSON.parse(localStorage.getItem("tankSettings") || "{}");
+  Object.assign(settings, saved);
+  settings.weapons = Object.assign({ shotgun: true, laser: true, rapid: true }, saved.weapons || {});
+} catch (_) {}
+function saveSettings() {
+  try { localStorage.setItem("tankSettings", JSON.stringify(settings)); } catch (_) {}
+}
+const MAP_SIZES = { small: [9, 6], medium: [12, 8], large: [15, 10] };
+function setMapDims() {
+  [COLS, ROWS] = MAP_SIZES[settings.mapSize] || MAP_SIZES.medium;
+  CELL = W / COLS;
+}
 const cv = document.getElementById("game"), ctx = cv.getContext("2d");
 const statusEl = document.getElementById("status"), netStatusEl = document.getElementById("netStatus");
 const COLORS = ["#7fb069", "#c9544a", "#5b8e7d", "#d9a05b"];
@@ -212,8 +300,10 @@ function genMaze() {
     visited[cy+dy][cx+dx] = true;
     stack.push([cx+dx, cy+dy]);
   }
-  // knock out extra walls for loops
-  for (let i = 0; i < 26; i++) {
+  // knock out extra walls for loops; count by density setting
+  const knockBase = { open: 70, classic: 26, dense: 6 }[settings.mapDensity] ?? 26;
+  const knock = Math.round(knockBase * COLS * ROWS / 96);
+  for (let i = 0; i < knock; i++) {
     const x = 1 + Math.floor(Math.random()*(COLS-1)), y = Math.floor(Math.random()*ROWS);
     vWall[y][x] = false;
     const x2 = Math.floor(Math.random()*COLS), y2 = 1 + Math.floor(Math.random()*(ROWS-1));
@@ -245,8 +335,8 @@ function playerCount() {
   if (mode === "local") return 2;
   return Math.max(2, 1 + guests.filter(g => g.ready).length);
 }
-function newRound(keepScores) {
-  genMaze();
+function newRound(keepScores, forceMap) {
+  if (forceMap || settings.changeMap || !walls.length) { setMapDims(); genMaze(); }
   spawnTanks(playerCount(), keepScores);
   roundOver = false;
   setStatus(tanks.map((t,i) => NAMES[i] + " " + t.score).join(" · "));
@@ -412,10 +502,11 @@ function step(dt) {
   }
   // powerups spawn
   powerTimer -= dt;
-  if (powerTimer <= 0 && powerups.length < 2 && !roundOver) {
-    powerTimer = 6 + Math.random()*5;
-    const types = ["shotgun", "laser", "rapid"];
-    powerups.push({
+  const freqCfg = { off: null, slow: [13, 1], normal: [7.5, 2], fast: [3.5, 3] }[settings.weaponFreq];
+  if (freqCfg && powerTimer <= 0 && powerups.length < freqCfg[1] && !roundOver) {
+    powerTimer = freqCfg[0] * (0.7 + Math.random()*0.6);
+    const types = Object.keys(settings.weapons).filter(k => settings.weapons[k]);
+    if (types.length) powerups.push({
       x: (0.5 + Math.floor(Math.random()*COLS)) * CELL,
       y: (0.5 + Math.floor(Math.random()*ROWS)) * CELL,
       type: types[Math.floor(Math.random()*types.length)]
@@ -496,21 +587,42 @@ function step(dt) {
 }
 
 // ---------- draw ----------
+const THEMES = {
+  dark:  { bg: "#3a414d", wall: "#e8e4dc", grid: "rgba(232,228,220,.06)" },
+  grass: { bg: "#49663f", wall: "#e9e4c3", grid: "rgba(255,255,240,.07)" },
+  sand:  { bg: "#c8ab77", wall: "#5d4a2f", grid: "rgba(93,74,47,.12)" }
+};
 function draw() {
+  const theme = THEMES[settings.mapTheme] || THEMES.dark;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = "#3a414d"; ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = "rgba(232,228,220,.06)"; ctx.lineWidth = 1;
+  ctx.fillStyle = theme.bg; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = theme.grid; ctx.lineWidth = 1;
   for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*CELL,0); ctx.lineTo(x*CELL,H); ctx.stroke(); }
   for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*CELL); ctx.lineTo(W,y*CELL); ctx.stroke(); }
-  ctx.strokeStyle = "#e8e4dc"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  ctx.strokeStyle = theme.wall; ctx.lineWidth = 5; ctx.lineCap = "round";
   for (const w of walls) { ctx.beginPath(); ctx.moveTo(w.x1,w.y1); ctx.lineTo(w.x2,w.y2); ctx.stroke(); }
-  // powerups
+  // powerups, style by setting
   for (const p of powerups) {
-    ctx.fillStyle = "#f2ede3";
-    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = "#2b3038"; ctx.font = "700 15px sans-serif";
+    const label = {shotgun:"散",laser:"激",rapid:"连"}[p.type];
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText({shotgun:"散",laser:"激",rapid:"连"}[p.type], p.x, p.y+1);
+    if (settings.weaponStyle === "square") {
+      ctx.fillStyle = "#d9a05b";
+      ctx.beginPath(); ctx.roundRect(p.x-15, p.y-15, 30, 30, 7); ctx.fill();
+      ctx.fillStyle = "#2b3038"; ctx.font = "700 16px sans-serif";
+      ctx.fillText(label, p.x, p.y+1);
+    } else if (settings.weaponStyle === "ring") {
+      ctx.strokeStyle = "#f2c14e"; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.stroke();
+      ctx.fillStyle = "rgba(242,193,78,.25)";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 16, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#fff7e0"; ctx.font = "700 15px sans-serif";
+      ctx.fillText(label, p.x, p.y+1);
+    } else {
+      ctx.fillStyle = "#f2ede3";
+      ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = "#2b3038"; ctx.font = "700 15px sans-serif";
+      ctx.fillText(label, p.x, p.y+1);
+    }
   }
   // beams
   for (const bm of beams) {
@@ -532,12 +644,30 @@ function draw() {
     ctx.save();
     ctx.translate(t.x, t.y); ctx.rotate(t.a);
     ctx.fillStyle = COLORS[i];
-    ctx.fillRect(-19, -15, 38, 30);            // hull
-    ctx.fillStyle = "rgba(0,0,0,.28)";
-    ctx.fillRect(-19, -19, 38, 7); ctx.fillRect(-19, 12, 38, 7); // tracks
-    ctx.fillStyle = COLORS[i];
-    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill(); // turret
-    ctx.fillRect(8, -3.5, 24, 7);              // barrel
+    if (settings.tankModel === "heavy") {
+      ctx.fillRect(-21, -17, 42, 34);                       // hull
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.fillRect(-21, -22, 42, 9); ctx.fillRect(-21, 13, 42, 9); // wide tracks
+      ctx.fillStyle = COLORS[i];
+      ctx.beginPath(); ctx.arc(-2, 0, 15, 0, Math.PI*2); ctx.fill(); // big turret
+      ctx.fillRect(8, -6, 26, 5); ctx.fillRect(8, 1, 26, 5);       // twin barrels
+    } else if (settings.tankModel === "light") {
+      ctx.beginPath();                                       // pointed hull
+      ctx.moveTo(24, 0); ctx.lineTo(10, -13); ctx.lineTo(-18, -13);
+      ctx.lineTo(-18, 13); ctx.lineTo(10, 13); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "rgba(0,0,0,.28)";
+      ctx.fillRect(-18, -16, 32, 5); ctx.fillRect(-18, 11, 32, 5); // slim tracks
+      ctx.fillStyle = COLORS[i];
+      ctx.beginPath(); ctx.arc(-3, 0, 9, 0, Math.PI*2); ctx.fill(); // small turret
+      ctx.fillRect(4, -2.5, 32, 5);                          // long barrel
+    } else {
+      ctx.fillRect(-19, -15, 38, 30);            // hull
+      ctx.fillStyle = "rgba(0,0,0,.28)";
+      ctx.fillRect(-19, -19, 38, 7); ctx.fillRect(-19, 12, 38, 7); // tracks
+      ctx.fillStyle = COLORS[i];
+      ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill(); // turret
+      ctx.fillRect(8, -3.5, 24, 7);              // barrel
+    }
     ctx.restore();
     ctx.fillStyle = "rgba(242,237,227,.95)";
     ctx.font = "600 15px sans-serif"; ctx.textAlign = "center";
@@ -555,7 +685,7 @@ function loop(ts) {
   draw();
   requestAnimationFrame(loop);
 }
-genMaze(); spawnTanks(3, false);
+setMapDims(); genMaze(); spawnTanks(3, false);
 requestAnimationFrame(loop);
 
 // ---------- controls ----------
@@ -666,6 +796,52 @@ document.getElementById("resetBtn").onclick = () => {
   tanks.forEach(t => t.score = 0);
   if (mode !== "net" || netRole === "host") { newRound(false); running = true; }
 };
+
+// ---------- customization settings wiring ----------
+function applyCtlAppearance() {
+  document.documentElement.style.setProperty("--ctlScale", settings.ctlSize / 100);
+  document.documentElement.style.setProperty("--ctlOpacity", settings.ctlOpacity / 100);
+  document.getElementById("ctlSize").value = settings.ctlSize;
+  document.getElementById("ctlOpacity").value = settings.ctlOpacity;
+  document.getElementById("ctlSizeVal").textContent = settings.ctlSize + "%";
+  document.getElementById("ctlOpacityVal").textContent = settings.ctlOpacity + "%";
+}
+document.getElementById("ctlSize").addEventListener("input", e => {
+  settings.ctlSize = parseInt(e.target.value, 10); applyCtlAppearance(); saveSettings();
+});
+document.getElementById("ctlOpacity").addEventListener("input", e => {
+  settings.ctlOpacity = parseInt(e.target.value, 10); applyCtlAppearance(); saveSettings();
+});
+function refreshSettingButtons() {
+  document.querySelectorAll("[data-set]").forEach(b => {
+    b.classList.toggle("on", String(settings[b.dataset.set]) === b.dataset.val);
+  });
+  document.querySelectorAll("[data-weapon]").forEach(b => {
+    b.classList.toggle("on", !!settings.weapons[b.dataset.weapon]);
+  });
+}
+document.querySelectorAll("[data-set]").forEach(b => {
+  b.onclick = () => {
+    const key = b.dataset.set;
+    settings[key] = b.dataset.val === "true" ? true
+                  : b.dataset.val === "false" ? false : b.dataset.val;
+    saveSettings(); refreshSettingButtons();
+    if (key === "mapSize" || key === "mapDensity") {
+      if (!running && !(mode === "net" && netRole === "guest")) newRound(true, true);
+      else setStatus("地图设置下一局生效");
+    }
+    if (key === "changeMap" && settings.changeMap && !running &&
+        !(mode === "net" && netRole === "guest")) newRound(true, true);
+  };
+});
+document.querySelectorAll("[data-weapon]").forEach(b => {
+  b.onclick = () => {
+    settings.weapons[b.dataset.weapon] = !settings.weapons[b.dataset.weapon];
+    saveSettings(); refreshSettingButtons();
+  };
+});
+applyCtlAppearance();
+refreshSettingButtons();
 
 // ---------- WebRTC LAN, host + up to 3 guests ----------
 let netRole = null, guests = [], myPC = null, myDC = null, pendingPC = null;
