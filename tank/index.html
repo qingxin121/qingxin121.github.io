@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>坦克动荡 · 网页版</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  body { background: #2b3038; color: #e8e4dc; font-family: "PingFang SC","Microsoft YaHei",sans-serif;
+         min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 12px 8px 24px; }
+  h1 { font-size: 22px; letter-spacing: 4px; margin: 4px 0 2px; }
+  .sub { color: #a9b0bc; font-size: 13px; margin-bottom: 10px; text-align: center; }
+  #wrap { width: min(98vw, 900px); position: relative; }
+  canvas { width: 100%; aspect-ratio: 3/2; background: #3a414d; border-radius: 12px; display: block;
+           box-shadow: 0 12px 40px rgba(0,0,0,.35); touch-action: none; }
+  #status { text-align: center; font-size: 15px; min-height: 22px; margin: 8px 0 2px; color: #e9c48f; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 8px 0; }
+  button { background: #454e5e; color: #e8e4dc; border: 1px solid #5a6579; border-radius: 999px;
+           padding: 9px 16px; font-size: 15px; cursor: pointer; }
+  button.on { background: #d9a05b; color: #2b3038; border-color: #d9a05b; font-weight: 600; }
+  #panel { background: #343b46; border-radius: 12px; padding: 14px 16px; margin-top: 6px; display: none; }
+  #panel h2 { font-size: 16px; margin-bottom: 8px; }
+  #panel p { font-size: 13.5px; color: #c4cad4; line-height: 1.65; margin: 6px 0; }
+  textarea { width: 100%; height: 56px; background: #2b3038; color: #e8e4dc; border: 1px solid #5a6579;
+             border-radius: 10px; padding: 8px; font-size: 12px; word-break: break-all; resize: vertical; }
+  .keys { text-align: center; color: #8d96a6; font-size: 13px; margin-top: 8px; line-height: 1.7; }
+  /* touch controls */
+  #touch { position: absolute; left: 0; right: 0; bottom: 6px; display: flex;
+           justify-content: space-between; padding: 0 14px; pointer-events: none; }
+  #joyBase { width: 118px; height: 118px; border-radius: 50%; background: rgba(232,228,220,.10);
+             border: 2px solid rgba(232,228,220,.35); position: relative; pointer-events: auto; touch-action: none; }
+  #joyKnob { width: 52px; height: 52px; border-radius: 50%; background: rgba(217,160,91,.85);
+             position: absolute; left: 33px; top: 33px; }
+  #fireBtn { width: 96px; height: 96px; border-radius: 50%; background: rgba(201,84,74,.85);
+             border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 19px; font-weight: 700;
+             pointer-events: auto; touch-action: none; align-self: flex-end; }
+  #fireBtn:active { background: rgba(201,84,74,1); }
+</style>
+</head>
+<body>
+<h1>坦克动荡</h1>
+<div class="sub">迷宫对轰 · 子弹反弹 · 左摇杆移动，右按钮射击</div>
+<div id="wrap">
+  <canvas id="game" width="864" height="576"></canvas>
+  <div id="touch">
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button id="fireBtn">射击</button>
+  </div>
+  <div id="status">选模式，点开始</div>
+  <div class="row">
+    <button id="mAI" class="on">单人 vs 电脑</button>
+    <button id="mLocal">双人同屏</button>
+    <button id="mNet">局域网联机</button>
+  </div>
+  <div class="row" id="aiRow">
+    <span style="align-self:center;color:#a9b0bc;font-size:14px">电脑数量</span>
+    <button data-ai="1">1</button>
+    <button data-ai="2" class="on">2</button>
+    <button data-ai="3">3</button>
+  </div>
+  <div class="row">
+    <button id="startBtn">开始</button>
+    <button id="resetBtn">重开比分</button>
+  </div>
+  <div id="panel">
+    <h2>局域网联机（2-4 人，同一 WiFi）</h2>
+    <p>房主当中心，每位客人都要和房主交换一次配对码。房主每邀请一位客人，点一次“生成邀请码”；客人粘贴邀请码点“加入”，把应答码发回房主；房主粘贴应答码点“完成连接”。人齐了房主点上面的“开始”。</p>
+    <div class="row" style="justify-content:flex-start">
+      <button id="hostBtn">生成邀请码（房主）</button>
+      <button id="copyBtn">复制邀请码</button>
+    </div>
+    <textarea id="codeOut" placeholder="邀请码生成在这里" readonly></textarea>
+    <textarea id="codeIn" placeholder="粘贴对方给你的码（邀请码或应答码）"></textarea>
+    <div class="row" style="justify-content:flex-start">
+      <button id="joinBtn">加入（客人）</button>
+      <button id="finishBtn">完成连接（房主）</button>
+      <button id="copyAnsBtn">复制应答码</button>
+    </div>
+    <textarea id="ansOut" placeholder="应答码生成在这里" readonly></textarea>
+    <p id="netStatus">未连接</p>
+  </div>
+  <div class="keys">
+    键盘：1P 用 W A S D 移动、空格射击；2P 用方向键移动、回车射击<br>
+    子弹碰墙反弹，也能打死自己。场上刷武器：散弹 / 激光 / 连发，压过去拾取。
+  </div>
+</div>
+<script>
+"use strict";
+const W = 864, H = 576, COLS = 12, ROWS = 8, CELL = 72;
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+const statusEl = document.getElementById("status"), netStatusEl = document.getElementById("netStatus");
+const COLORS = ["#7fb069", "#c9544a", "#5b8e7d", "#d9a05b"];
+const NAMES = ["绿坦克", "红坦克", "青坦克", "黄坦克"];
+let mode = "ai", aiCount = 2;
+let walls = [], tanks = [], bullets = [], powerups = [], beams = [];
+let running = false, roundOver = false, roundTimer = 0, powerTimer = 4, lastT = 0;
+let keys = {}, joy = { x: 0, y: 0, active: false }, firing = false;
+
+function setStatus(t) { statusEl.textContent = t; }
+
+// ---------- maze ----------
+function genMaze() {
+  walls = [];
+  const visited = Array.from({length: ROWS}, () => Array(COLS).fill(false));
+  const stack = [[0,0]]; visited[0][0] = true;
+  const vWall = Array.from({length: ROWS}, () => Array(COLS+1).fill(true)); // vertical walls
+  const hWall = Array.from({length: ROWS+1}, () => Array(COLS).fill(true)); // horizontal walls
+  while (stack.length) {
+    const [cx, cy] = stack[stack.length-1];
+    const opts = [];
+    if (cx > 0 && !visited[cy][cx-1]) opts.push([-1,0]);
+    if (cx < COLS-1 && !visited[cy][cx+1]) opts.push([1,0]);
+    if (cy > 0 && !visited[cy-1][cx]) opts.push([0,-1]);
+    if (cy < ROWS-1 && !visited[cy+1][cx]) opts.push([0,1]);
+    if (!opts.length) { stack.pop(); continue; }
+    const [dx, dy] = opts[Math.floor(Math.random()*opts.length)];
+    if (dx === 1) vWall[cy][cx+1] = false;
+    if (dx === -1) vWall[cy][cx] = false;
+    if (dy === 1) hWall[cy+1][cx] = false;
+    if (dy === -1) hWall[cy][cx] = false;
+    visited[cy+dy][cx+dx] = true;
+    stack.push([cx+dx, cy+dy]);
+  }
+  // knock out extra walls for loops
+  for (let i = 0; i < 26; i++) {
+    const x = 1 + Math.floor(Math.random()*(COLS-1)), y = Math.floor(Math.random()*ROWS);
+    vWall[y][x] = false;
+    const x2 = Math.floor(Math.random()*COLS), y2 = 1 + Math.floor(Math.random()*(ROWS-1));
+    hWall[y2][x2] = false;
+  }
+  for (let y = 0; y < ROWS; y++) for (let x = 0; x <= COLS; x++)
+    if (vWall[y][x]) walls.push({x1: x*CELL, y1: y*CELL, x2: x*CELL, y2: (y+1)*CELL});
+  for (let y = 0; y <= ROWS; y++) for (let x = 0; x < COLS; x++)
+    if (hWall[y][x]) walls.push({x1: x*CELL, y1: y*CELL, x2: (x+1)*CELL, y2: y*CELL});
+}
+
+// ---------- tanks ----------
+function spawnTanks(n, keepScores) {
+  const spots = [[0.5,0.5],[COLS-0.5,ROWS-0.5],[COLS-0.5,0.5],[0.5,ROWS-0.5]];
+  const old = tanks;
+  tanks = [];
+  for (let i = 0; i < n; i++) {
+    tanks.push({
+      id: i, x: spots[i][0]*CELL, y: spots[i][1]*CELL,
+      a: Math.atan2(H/2 - spots[i][1]*CELL, W/2 - spots[i][0]*CELL),
+      alive: true, score: keepScores && old[i] ? old[i].score : 0,
+      cool: 0, weapon: null, weaponT: 0, aiT: 0, aiDir: 0, aiFire: 0
+    });
+  }
+  bullets = []; powerups = []; beams = []; powerTimer = 4;
+}
+function playerCount() {
+  if (mode === "ai") return 1 + aiCount;
+  if (mode === "local") return 2;
+  return Math.max(2, 1 + guests.filter(g => g.ready).length);
+}
+function newRound(keepScores) {
+  genMaze();
+  spawnTanks(playerCount(), keepScores);
+  roundOver = false;
+  setStatus(tanks.map((t,i) => NAMES[i] + " " + t.score).join(" · "));
+}
+function distSeg(px, py, w) {
+  const dx = w.x2-w.x1, dy = w.y2-w.y1;
+  const len2 = dx*dx + dy*dy || 1;
+  let t = ((px-w.x1)*dx + (py-w.y1)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const qx = w.x1 + t*dx, qy = w.y1 + t*dy;
+  return { d: Math.hypot(px-qx, py-qy), qx, qy };
+}
+function collideWalls(t, r) {
+  for (const w of walls) {
+    const { d, qx, qy } = distSeg(t.x, t.y, w);
+    if (d < r && d > 0.001) {
+      t.x = qx + (t.x-qx)/d*r;
+      t.y = qy + (t.y-qy)/d*r;
+    }
+  }
+  t.x = Math.max(r, Math.min(W-r, t.x));
+  t.y = Math.max(r, Math.min(H-r, t.y));
+}
+function lineBlocked(x1, y1, x2, y2) {
+  for (const w of walls) if (segsCross(x1,y1,x2,y2,w.x1,w.y1,w.x2,w.y2)) return true;
+  return false;
+}
+function segsCross(x1,y1,x2,y2,x3,y3,x4,y4) {
+  const d = (x2-x1)*(y4-y3) - (y2-y1)*(x4-x3);
+  if (Math.abs(d) < 1e-9) return false;
+  const t = ((x3-x1)*(y4-y3) - (y3-y1)*(x4-x3)) / d;
+  const u = ((x3-x1)*(y2-y1) - (y3-y1)*(x2-x1)) / d;
+  return t > 0.02 && t < 0.98 && u > 0 && u < 1;
+}
+
+// ---------- weapons ----------
+function fire(t) {
+  if (!t.alive || t.cool > 0) return;
+  const mx = t.x + Math.cos(t.a)*26, my = t.y + Math.sin(t.a)*26;
+  if (t.weapon === "laser") {
+    t.weapon = null; t.cool = 0.5;
+    fireLaser(t, mx, my);
+    return;
+  }
+  const mine = bullets.filter(b => b.owner === t.id).length;
+  if (t.weapon === "shotgun") {
+    t.weapon = null; t.cool = 0.6;
+    for (let i = -2; i <= 2; i++) {
+      const a = t.a + i*0.16;
+      bullets.push({x: mx, y: my, vx: Math.cos(a)*340, vy: Math.sin(a)*340, owner: t.id, life: 1.6, age: 0});
+    }
+    return;
+  }
+  const maxB = t.weapon === "rapid" ? 9 : 5;
+  if (mine >= maxB) return;
+  t.cool = t.weapon === "rapid" ? 0.12 : 0.28;
+  bullets.push({x: mx, y: my, vx: Math.cos(t.a)*330, vy: Math.sin(t.a)*330, owner: t.id, life: 4.5, age: 0});
+}
+function fireLaser(t, x, y) {
+  let px = x, py = y, ang = t.a;
+  const pts = [[px, py]];
+  for (let bounce = 0; bounce < 4; bounce++) {
+    const dx = Math.cos(ang), dy = Math.sin(ang);
+    let best = 1600, hitWall = null;
+    for (const w of walls) {
+      const d = raySeg(px, py, dx, dy, w);
+      if (d !== null && d < best) { best = d; hitWall = w; }
+    }
+    // tank hit before wall?
+    let hitTank = null, hitD = best;
+    for (const o of tanks) {
+      if (!o.alive || o.id === t.id) continue;
+      const d = rayCircle(px, py, dx, dy, o.x, o.y, 20);
+      if (d !== null && d < hitD) { hitD = d; hitTank = o; }
+    }
+    const ex = px + dx*Math.min(best, hitD), ey = py + dy*Math.min(best, hitD);
+    pts.push([ex, ey]);
+    if (hitTank) { killTank(hitTank); break; }
+    if (!hitWall) break;
+    ang = (hitWall.x1 === hitWall.x2) ? Math.PI - ang : -ang;
+    px = ex + Math.cos(ang)*2; py = ey + Math.sin(ang)*2;
+  }
+  beams.push({ pts, t: 0.3 });
+}
+function raySeg(px, py, dx, dy, w) {
+  const ex = w.x2-w.x1, ey = w.y2-w.y1;
+  const den = dx*ey - dy*ex;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((w.x1-px)*ey - (w.y1-py)*ex) / den;
+  const u = ((w.x1-px)*dy - (w.y1-py)*dx) / den;
+  return (t > 1 && u >= 0 && u <= 1) ? t : null;
+}
+function rayCircle(px, py, dx, dy, cx, cy, r) {
+  const ox = cx-px, oy = cy-py;
+  const proj = ox*dx + oy*dy;
+  if (proj < 0) return null;
+  const d2 = ox*ox + oy*oy - proj*proj;
+  if (d2 > r*r) return null;
+  return proj - Math.sqrt(r*r - d2);
+}
+function killTank(t) {
+  if (!t.alive) return;
+  t.alive = false;
+  const alive = tanks.filter(o => o.alive);
+  if (alive.length <= 1 && !roundOver) {
+    roundOver = true; roundTimer = 2.2;
+    if (alive.length === 1) alive[0].score++;
+    setStatus((alive.length === 1 ? NAMES[alive[0].id] + " 赢下这局" : "同归于尽") +
+      " · " + tanks.map((o,i) => NAMES[i] + " " + o.score).join(" · "));
+  }
+}
+
+// ---------- input per tank ----------
+function humanInput(id) {
+  // returns {jx, jy, fire, steer} steer: -1/0/1 rotate, move: -1/0/1
+  if (mode === "net" && netRole === "guest") return null;
+  if (id === 0) {
+    if (joy.active && Math.hypot(joy.x, joy.y) > 0.25)
+      return { jx: joy.x, jy: joy.y, fire: firing };
+    return { steer: (keys["a"]?-1:0) + (keys["d"]?1:0),
+             move: (keys["w"]?1:0) + (keys["s"]?-1:0),
+             fire: firing || !!keys[" "] };
+  }
+  if (mode === "local" && id === 1) {
+    return { steer: (keys["arrowleft"]?-1:0) + (keys["arrowright"]?1:0),
+             move: (keys["arrowup"]?1:0) + (keys["arrowdown"]?-1:0),
+             fire: !!keys["enter"] };
+  }
+  if (mode === "net" && netRole === "host" && id > 0) {
+    const g = guests[id-1];
+    return g && g.input ? g.input : { jx: 0, jy: 0, fire: false };
+  }
+  return null; // AI
+}
+function aiInput(t, dt) {
+  t.aiT -= dt; t.aiFire -= dt;
+  const enemies = tanks.filter(o => o.alive && o.id !== t.id);
+  if (!enemies.length) return { steer: 0, move: 0, fire: false };
+  enemies.sort((a,b) => Math.hypot(a.x-t.x,a.y-t.y) - Math.hypot(b.x-t.x,b.y-t.y));
+  const e = enemies[0];
+  const want = Math.atan2(e.y-t.y, e.x-t.x);
+  let diff = want - t.a;
+  while (diff > Math.PI) diff -= Math.PI*2;
+  while (diff < -Math.PI) diff += Math.PI*2;
+  if (t.aiT <= 0) { t.aiT = 0.7 + Math.random()*0.8; t.aiDir = Math.random() < 0.35 ? (Math.random()<0.5?-1:1) : 0; }
+  const clear = !lineBlocked(t.x, t.y, e.x, e.y);
+  const steer = t.aiDir !== 0 ? t.aiDir : Math.max(-1, Math.min(1, diff*2));
+  return { steer, move: 1, fire: clear && Math.abs(diff) < 0.14 && t.aiFire <= 0, ai: true, t };
+}
+
+// ---------- simulation (host / local) ----------
+function step(dt) {
+  if (!running) return;
+  if (mode === "net" && netRole === "guest") {
+    sendInput();
+    return;
+  }
+  if (roundOver) {
+    roundTimer -= dt;
+    if (roundTimer <= 0) newRound(true);
+  }
+  // powerups spawn
+  powerTimer -= dt;
+  if (powerTimer <= 0 && powerups.length < 2 && !roundOver) {
+    powerTimer = 6 + Math.random()*5;
+    const types = ["shotgun", "laser", "rapid"];
+    powerups.push({
+      x: (0.5 + Math.floor(Math.random()*COLS)) * CELL,
+      y: (0.5 + Math.floor(Math.random()*ROWS)) * CELL,
+      type: types[Math.floor(Math.random()*types.length)]
+    });
+  }
+  for (const t of tanks) {
+    if (!t.alive) continue;
+    t.cool -= dt;
+    if (t.weaponT > 0) { t.weaponT -= dt; if (t.weaponT <= 0 && t.weapon === "rapid") t.weapon = null; }
+    let inp = humanInput(t.id);
+    if (!inp) inp = aiInput(t, dt);
+    const TURN = 3.4, SPEED = 155;
+    if (inp.jx !== undefined && (inp.jx || inp.jy)) {
+      const want = Math.atan2(inp.jy, inp.jx);
+      let diff = want - t.a;
+      while (diff > Math.PI) diff -= Math.PI*2;
+      while (diff < -Math.PI) diff += Math.PI*2;
+      t.a += Math.max(-TURN*dt, Math.min(TURN*dt, diff));
+      const mag = Math.min(1, Math.hypot(inp.jx, inp.jy));
+      if (Math.abs(diff) < 1.2) {
+        t.x += Math.cos(t.a) * SPEED * mag * dt;
+        t.y += Math.sin(t.a) * SPEED * mag * dt;
+      }
+    } else {
+      t.a += (inp.steer || 0) * TURN * dt;
+      t.x += Math.cos(t.a) * SPEED * (inp.move || 0) * dt;
+      t.y += Math.sin(t.a) * SPEED * (inp.move || 0) * dt;
+    }
+    collideWalls(t, 19);
+    if (inp.fire) { fire(t); if (inp.ai) t.aiFire = 0.55 + Math.random()*0.5; }
+    // pickup
+    for (let i = powerups.length-1; i >= 0; i--) {
+      const p = powerups[i];
+      if (Math.hypot(p.x-t.x, p.y-t.y) < 30) {
+        t.weapon = p.type;
+        t.weaponT = p.type === "rapid" ? 8 : 0;
+        powerups.splice(i, 1);
+        if (t.id === 0 || mode === "local")
+          setStatus(NAMES[t.id] + " 拿到" + ({shotgun:"散弹",laser:"激光",rapid:"连发"})[p.type]);
+      }
+    }
+  }
+  // bullets
+  for (let i = bullets.length-1; i >= 0; i--) {
+    const b = bullets[i];
+    b.age += dt; b.life -= dt;
+    if (b.life <= 0) { bullets.splice(i, 1); continue; }
+    const steps = 3;
+    let dead = false;
+    for (let s = 0; s < steps && !dead; s++) {
+      b.x += b.vx*dt/steps; b.y += b.vy*dt/steps;
+      for (const w of walls) {
+        const { d } = distSeg(b.x, b.y, w);
+        if (d < 5) {
+          if (w.x1 === w.x2) { b.vx = -b.vx; b.x += Math.sign(b.vx)*4; }
+          else { b.vy = -b.vy; b.y += Math.sign(b.vy)*4; }
+          break;
+        }
+      }
+      for (const t of tanks) {
+        if (!t.alive) continue;
+        if (t.id === b.owner && b.age < 0.35) continue;
+        if (Math.hypot(b.x-t.x, b.y-t.y) < 20) {
+          killTank(t); dead = true; break;
+        }
+      }
+    }
+    if (dead) bullets.splice(i, 1);
+  }
+  for (let i = beams.length-1; i >= 0; i--) {
+    beams[i].t -= dt;
+    if (beams[i].t <= 0) beams.splice(i, 1);
+  }
+  if (mode === "net" && netRole === "host") broadcastState();
+}
+
+// ---------- draw ----------
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = "#3a414d"; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(232,228,220,.06)"; ctx.lineWidth = 1;
+  for (let x = 0; x <= COLS; x++) { ctx.beginPath(); ctx.moveTo(x*CELL,0); ctx.lineTo(x*CELL,H); ctx.stroke(); }
+  for (let y = 0; y <= ROWS; y++) { ctx.beginPath(); ctx.moveTo(0,y*CELL); ctx.lineTo(W,y*CELL); ctx.stroke(); }
+  ctx.strokeStyle = "#e8e4dc"; ctx.lineWidth = 5; ctx.lineCap = "round";
+  for (const w of walls) { ctx.beginPath(); ctx.moveTo(w.x1,w.y1); ctx.lineTo(w.x2,w.y2); ctx.stroke(); }
+  // powerups
+  for (const p of powerups) {
+    ctx.fillStyle = "#f2ede3";
+    ctx.beginPath(); ctx.arc(p.x, p.y, 15, 0, Math.PI*2); ctx.fill();
+    ctx.fillStyle = "#2b3038"; ctx.font = "700 15px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText({shotgun:"散",laser:"激",rapid:"连"}[p.type], p.x, p.y+1);
+  }
+  // beams
+  for (const bm of beams) {
+    ctx.strokeStyle = "rgba(255,90,80,.9)"; ctx.lineWidth = 3;
+    ctx.beginPath();
+    bm.pts.forEach(([x,y], i) => i ? ctx.lineTo(x,y) : ctx.moveTo(x,y));
+    ctx.stroke();
+  }
+  // bullets
+  ctx.fillStyle = "#f2ede3";
+  for (const b of bullets) { ctx.beginPath(); ctx.arc(b.x, b.y, 4.5, 0, Math.PI*2); ctx.fill(); }
+  // tanks
+  tanks.forEach((t, i) => {
+    if (!t.alive) {
+      ctx.fillStyle = "rgba(0,0,0,.35)";
+      ctx.beginPath(); ctx.arc(t.x, t.y, 17, 0, Math.PI*2); ctx.fill();
+      return;
+    }
+    ctx.save();
+    ctx.translate(t.x, t.y); ctx.rotate(t.a);
+    ctx.fillStyle = COLORS[i];
+    ctx.fillRect(-19, -15, 38, 30);            // hull
+    ctx.fillStyle = "rgba(0,0,0,.28)";
+    ctx.fillRect(-19, -19, 38, 7); ctx.fillRect(-19, 12, 38, 7); // tracks
+    ctx.fillStyle = COLORS[i];
+    ctx.beginPath(); ctx.arc(0, 0, 12, 0, Math.PI*2); ctx.fill(); // turret
+    ctx.fillRect(8, -3.5, 24, 7);              // barrel
+    ctx.restore();
+    ctx.fillStyle = "rgba(242,237,227,.95)";
+    ctx.font = "600 15px sans-serif"; ctx.textAlign = "center";
+    ctx.fillText(NAMES[i] + " " + t.score, t.x, t.y - 30);
+    if (t.weapon) {
+      ctx.fillStyle = "#e9c48f"; ctx.font = "600 13px sans-serif";
+      ctx.fillText({shotgun:"散弹",laser:"激光",rapid:"连发"}[t.weapon], t.x, t.y + 36);
+    }
+  });
+}
+function loop(ts) {
+  const dt = Math.min(0.033, (ts - lastT)/1000 || 0.016);
+  lastT = ts;
+  step(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+genMaze(); spawnTanks(3, false);
+requestAnimationFrame(loop);
+
+// ---------- controls ----------
+window.addEventListener("keydown", e => {
+  const k = e.key.toLowerCase(); keys[k] = true;
+  if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
+});
+window.addEventListener("keyup", e => { keys[e.key.toLowerCase()] = false; });
+
+const joyBase = document.getElementById("joyBase"), joyKnob = document.getElementById("joyKnob");
+let joyId = null;
+function joyMove(e) {
+  const r = joyBase.getBoundingClientRect();
+  let dx = e.clientX - (r.left + r.width/2), dy = e.clientY - (r.top + r.height/2);
+  const max = r.width/2 - 10, d = Math.hypot(dx, dy);
+  if (d > max) { dx = dx/d*max; dy = dy/d*max; }
+  joy.x = dx/max; joy.y = dy/max; joy.active = true;
+  joyKnob.style.left = (33 + dx) + "px"; joyKnob.style.top = (33 + dy) + "px";
+}
+joyBase.addEventListener("pointerdown", e => { joyId = e.pointerId; joyBase.setPointerCapture(e.pointerId); joyMove(e); });
+joyBase.addEventListener("pointermove", e => { if (e.pointerId === joyId) joyMove(e); });
+function joyEnd(e) {
+  if (e.pointerId !== joyId) return;
+  joyId = null; joy.x = 0; joy.y = 0; joy.active = false;
+  joyKnob.style.left = "33px"; joyKnob.style.top = "33px";
+}
+joyBase.addEventListener("pointerup", joyEnd);
+joyBase.addEventListener("pointercancel", joyEnd);
+const fireBtn = document.getElementById("fireBtn");
+fireBtn.addEventListener("pointerdown", e => { e.preventDefault(); firing = true; });
+fireBtn.addEventListener("pointerup", () => { firing = false; });
+fireBtn.addEventListener("pointercancel", () => { firing = false; });
+fireBtn.addEventListener("pointerleave", () => { firing = false; });
+
+// ---------- ui ----------
+const modeBtns = { ai: "mAI", local: "mLocal", net: "mNet" };
+function setMode(m) {
+  mode = m;
+  for (const k in modeBtns) document.getElementById(modeBtns[k]).classList.toggle("on", k === m);
+  document.getElementById("panel").style.display = m === "net" ? "block" : "none";
+  document.getElementById("aiRow").style.display = m === "ai" ? "flex" : "none";
+  running = false;
+  if (m !== "net") { newRound(false); setStatus("点开始"); }
+  else setStatus("先在下面完成联机配对");
+}
+document.getElementById("mAI").onclick = () => setMode("ai");
+document.getElementById("mLocal").onclick = () => setMode("local");
+document.getElementById("mNet").onclick = () => setMode("net");
+document.querySelectorAll("#aiRow button").forEach(b => {
+  b.onclick = () => {
+    aiCount = parseInt(b.dataset.ai, 10);
+    document.querySelectorAll("#aiRow button").forEach(x => x.classList.toggle("on", x === b));
+    if (mode === "ai" && !running) newRound(false);
+  };
+});
+document.getElementById("startBtn").onclick = () => {
+  if (mode === "net") {
+    if (netRole === "guest") { setStatus("等房主开始"); return; }
+    if (netRole !== "host" || !guests.some(g => g.ready)) { setStatus("还没客人连接成功"); return; }
+  }
+  newRound(true);
+  running = true;
+};
+document.getElementById("resetBtn").onclick = () => {
+  tanks.forEach(t => t.score = 0);
+  if (mode !== "net" || netRole === "host") { newRound(false); running = true; }
+};
+
+// ---------- WebRTC LAN, host + up to 3 guests ----------
+let netRole = null, guests = [], myPC = null, myDC = null, pendingPC = null;
+let stateTick = 0, inputTick = 0;
+function encodeDesc(d) { return btoa(unescape(encodeURIComponent(JSON.stringify(d)))); }
+function decodeDesc(s) { return JSON.parse(decodeURIComponent(escape(atob(s.trim())))); }
+function waitIce(pc) {
+  return new Promise(res => {
+    if (pc.iceGatheringState === "complete") return res();
+    const to = setTimeout(res, 2500);
+    pc.addEventListener("icegatheringstatechange", () => {
+      if (pc.iceGatheringState === "complete") { clearTimeout(to); res(); }
+    });
+  });
+}
+function newPC() {
+  return new RTCPeerConnection({ iceServers: [{ urls: "stun:stun.l.google.com:19302" }] });
+}
+function updateNetStatus() {
+  if (netRole === "host") {
+    const n = guests.filter(g => g.ready).length;
+    netStatusEl.textContent = "你是房主，已连接客人 " + n + " 人（共 " + (n+1) + " 人），人齐点“开始”";
+  }
+}
+document.getElementById("hostBtn").onclick = async () => {
+  if (guests.length >= 3) { netStatusEl.textContent = "最多 4 人，客人已满"; return; }
+  netRole = "host";
+  const pc = newPC();
+  const guest = { pc, dc: null, ready: false, input: { jx: 0, jy: 0, fire: false } };
+  guests.push(guest);
+  const dc = pc.createDataChannel("game");
+  guest.dc = dc;
+  dc.onopen = () => { guest.ready = true; updateNetStatus(); };
+  dc.onclose = () => { guest.ready = false; updateNetStatus(); };
+  dc.onmessage = e => {
+    try { const m = JSON.parse(e.data); if (m.t === "input") guest.input = m; } catch (_) {}
+  };
+  pendingPC = pc;
+  await pc.setLocalDescription(await pc.createOffer());
+  await waitIce(pc);
+  document.getElementById("codeOut").value = encodeDesc(pc.localDescription);
+  netStatusEl.textContent = "邀请码已生成（第 " + guests.length + " 位客人），发给对方";
+};
+document.getElementById("joinBtn").onclick = async () => {
+  const code = document.getElementById("codeIn").value;
+  if (!code.trim()) { netStatusEl.textContent = "先粘贴房主的邀请码"; return; }
+  netRole = "guest";
+  myPC = newPC();
+  myPC.ondatachannel = e => {
+    myDC = e.channel;
+    myDC.onopen = () => { netStatusEl.textContent = "已连接，等房主开始"; running = true; };
+    myDC.onclose = () => { netStatusEl.textContent = "连接已断开"; };
+    myDC.onmessage = ev => {
+      let m; try { m = JSON.parse(ev.data); } catch (_) { return; }
+      if (m.t !== "state") return;
+      walls = m.walls; tanks = m.tanks; bullets = m.bullets;
+      powerups = m.powerups; beams = m.beams;
+      if (m.status) setStatus(m.status);
+    };
+  };
+  try { await myPC.setRemoteDescription(decodeDesc(code)); }
+  catch (_) { netStatusEl.textContent = "邀请码不对，检查是否复制完整"; return; }
+  await myPC.setLocalDescription(await myPC.createAnswer());
+  await waitIce(myPC);
+  document.getElementById("ansOut").value = encodeDesc(myPC.localDescription);
+  netStatusEl.textContent = "应答码已生成，发回给房主";
+};
+document.getElementById("finishBtn").onclick = async () => {
+  const code = document.getElementById("codeIn").value;
+  if (!pendingPC) { netStatusEl.textContent = "房主先点“生成邀请码”"; return; }
+  if (!code.trim()) { netStatusEl.textContent = "先粘贴客人回的应答码"; return; }
+  try {
+    await pendingPC.setRemoteDescription(decodeDesc(code));
+    pendingPC = null;
+    netStatusEl.textContent = "正在连接…";
+  } catch (_) { netStatusEl.textContent = "应答码不对，检查是否复制完整"; }
+};
+async function copyText(id, label) {
+  const v = document.getElementById(id).value;
+  if (!v) { netStatusEl.textContent = label + "还没生成"; return; }
+  try { await navigator.clipboard.writeText(v); netStatusEl.textContent = label + "已复制"; }
+  catch (_) {
+    const el = document.getElementById(id); el.select();
+    document.execCommand("copy"); netStatusEl.textContent = label + "已复制";
+  }
+}
+document.getElementById("copyBtn").onclick = () => copyText("codeOut", "邀请码");
+document.getElementById("copyAnsBtn").onclick = () => copyText("ansOut", "应答码");
+
+function broadcastState() {
+  const now = performance.now();
+  if (now - stateTick < 50) return;
+  stateTick = now;
+  const msg = JSON.stringify({
+    t: "state", walls,
+    tanks: tanks.map(t => ({id:t.id,x:t.x,y:t.y,a:t.a,alive:t.alive,score:t.score,weapon:t.weapon})),
+    bullets: bullets.map(b => ({x:b.x,y:b.y})),
+    powerups, beams,
+    status: statusEl.textContent
+  });
+  for (const g of guests)
+    if (g.dc && g.dc.readyState === "open") g.dc.send(msg);
+}
+function sendInput() {
+  const now = performance.now();
+  if (now - inputTick < 50) return;
+  inputTick = now;
+  if (!myDC || myDC.readyState !== "open") return;
+  let inp;
+  if (joy.active && Math.hypot(joy.x, joy.y) > 0.25) inp = { jx: joy.x, jy: joy.y, fire: firing };
+  else inp = { steer: (keys["a"]?-1:0)+(keys["d"]?1:0),
+               move: (keys["w"]?1:0)+(keys["s"]?-1:0),
+               fire: firing || !!keys[" "] };
+  myDC.send(JSON.stringify(Object.assign({ t: "input" }, inp)));
+}
+</script>
+</body>
+</html>
