@@ -7,24 +7,20 @@
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
   :root {
-    --ctlScale: 1;                               /* 玩家自调：按钮大小倍率 */
     --ctlOpacity: .9;                            /* 玩家自调：按钮透明度 */
-    --joy: calc(clamp(92px, 24vmin, 148px) * var(--ctlScale));
-    --knob: calc(var(--joy) * 0.44);
-    --dcell: calc(clamp(40px, 10vmin, 60px) * var(--ctlScale));
-    --fire: calc(clamp(74px, 18vmin, 108px) * var(--ctlScale));
-    --fire-sm: calc(clamp(60px, 14.5vmin, 86px) * var(--ctlScale));
-    --gap: clamp(10px, 2.6vmin, 20px);
-    --pad: clamp(10px, 2.2vmin, 18px);
+    --joy: 118px; --knob: 52px; --dcell: 52px;   /* JS 按设备比例+自调倍率写入 px */
+    --fire: 96px; --fire-sm: 78px;
+    --gap: 16px; --pad: 14px;
   }
   body { background: #2b3038; color: #e8e4dc; font-family: "PingFang SC","Microsoft YaHei",sans-serif;
          min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 6px 6px 10px; }
-  #topbar { width: min(98vw, 900px, calc((100dvh - 62px) * 1.5)); display: flex; align-items: center;
+  #topbar { width: 98vw; max-width: 900px; width: min(98vw, 900px, 138vh);
+            display: flex; align-items: center;
             justify-content: space-between; padding: 2px 2px 6px; }
   h1 { font-size: 19px; letter-spacing: 3px; }
   #topbar .btns { display: flex; gap: 8px; }
   #topbar button { padding: 7px 14px; font-size: 14px; }
-  #wrap { width: min(98vw, 900px, calc((100dvh - 62px) * 1.5)); position: relative; }
+  #wrap { width: 98vw; max-width: 900px; width: min(98vw, 900px, 138vh); position: relative; }
   #settings { position: fixed; inset: 0; background: rgba(20,23,28,.72); display: none;
               align-items: flex-start; justify-content: center; z-index: 50; overflow-y: auto; }
   #settings.open { display: flex; }
@@ -61,24 +57,24 @@
   .joyKnob { width: var(--knob); height: var(--knob); border-radius: 50%; background: rgba(217,160,91,.85);
              position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); }
   #touch.local { justify-content: flex-start; gap: var(--gap); }
-  #touch.local #fireBtn { width: var(--fire-sm); height: var(--fire-sm); font-size: clamp(13px, 3.4vmin, 16px); }
+  #touch.local #fireBtn { width: var(--fire-sm); height: var(--fire-sm); font-size: 15px; }
   #p2Controls { position: absolute; right: var(--pad); bottom: max(6px, env(safe-area-inset-bottom));
                 display: none; gap: var(--gap); align-items: flex-end; z-index: 6;
                 opacity: var(--ctlOpacity); }
   #p2Controls.show { display: flex; }
   #fireBtn2 { width: var(--fire-sm); height: var(--fire-sm); border-radius: 50%; background: rgba(91,142,125,.9);
-              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: clamp(13px, 3.4vmin, 16px); font-weight: 700;
+              border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 15px; font-weight: 700;
               pointer-events: auto; touch-action: none; }
   #fireBtn2:active { background: rgba(91,142,125,1); }
   #fireBtn { width: var(--fire); height: var(--fire); border-radius: 50%; background: rgba(201,84,74,.85);
-             border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: clamp(16px, 4.4vmin, 21px); font-weight: 700;
+             border: 2px solid rgba(232,228,220,.4); color: #fff; font-size: 19px; font-weight: 700;
              pointer-events: auto; touch-action: none; align-self: flex-end; }
   #fireBtn:active { background: rgba(201,84,74,1); }
   .dpad { display: none; grid-template-columns: repeat(3, var(--dcell));
-          grid-template-rows: repeat(3, var(--dcell)); gap: clamp(3px, .8vmin, 6px); pointer-events: auto; }
+          grid-template-rows: repeat(3, var(--dcell)); gap: 4px; pointer-events: auto; }
   .dpad button { border-radius: 12px; background: rgba(232,228,220,.14);
                  border: 2px solid rgba(232,228,220,.35); color: #e8e4dc;
-                 font-size: clamp(17px, 4.6vmin, 24px); padding: 0; touch-action: none; }
+                 font-size: 22px; padding: 0; touch-action: none; }
   .dpad button.pressed { background: rgba(217,160,91,.85); color: #2b3038; }
   .dUp { grid-area: 1 / 2; } .dLeft { grid-area: 2 / 1; }
   .dRight { grid-area: 2 / 3; } .dDown { grid-area: 3 / 2; }
@@ -226,6 +222,10 @@
 </div>
 <script>
 "use strict";
+window.addEventListener("error", function (e) {
+  var el = document.getElementById("status");
+  if (el) el.textContent = "出错了：" + (e.message || "未知错误") + "，截图发我";
+});
 const W = 864, H = 576;
 let COLS = 12, ROWS = 8, CELL = 72;
 const settings = {
@@ -302,7 +302,8 @@ function genMaze() {
     stack.push([cx+dx, cy+dy]);
   }
   // knock out extra walls for loops; count by density setting
-  const knockBase = { open: 70, classic: 26, dense: 6 }[settings.mapDensity] ?? 26;
+  const knockMap = { open: 70, classic: 26, dense: 6 };
+  const knockBase = knockMap[settings.mapDensity] !== undefined ? knockMap[settings.mapDensity] : 26;
   const knock = Math.round(knockBase * COLS * ROWS / 96);
   for (let i = 0; i < knock; i++) {
     const x = 1 + Math.floor(Math.random()*(COLS-1)), y = Math.floor(Math.random()*ROWS);
@@ -681,7 +682,10 @@ function draw() {
   for (const p of powerups) {
     if (settings.weaponStyle === "square") {
       ctx.fillStyle = "#d9a05b";
-      ctx.beginPath(); ctx.roundRect(p.x-16, p.y-16, 32, 32, 7); ctx.fill();
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(p.x-16, p.y-16, 32, 32, 7);
+      else ctx.rect(p.x-16, p.y-16, 32, 32);
+      ctx.fill();
       ctx.strokeStyle = "rgba(0,0,0,.55)"; ctx.lineWidth = 2; ctx.stroke();
       drawWeaponIcon(p.type, p.x, p.y, 1, "#2b3038");
     } else if (settings.weaponStyle === "ring") {
@@ -890,8 +894,19 @@ document.getElementById("resetBtn").onclick = () => {
 
 // ---------- customization settings wiring ----------
 function applyCtlAppearance() {
-  document.documentElement.style.setProperty("--ctlScale", settings.ctlSize / 100);
-  document.documentElement.style.setProperty("--ctlOpacity", settings.ctlOpacity / 100);
+  const vmin = Math.min(window.innerWidth, window.innerHeight) / 100;
+  const scale = settings.ctlSize / 100;
+  const clampPx = (lo, v, hi) => Math.max(lo, Math.min(hi, v)) * scale;
+  const joyPx = clampPx(92, 24 * vmin, 148);
+  const root = document.documentElement.style;
+  root.setProperty("--joy", joyPx + "px");
+  root.setProperty("--knob", (joyPx * 0.44) + "px");
+  root.setProperty("--dcell", clampPx(40, 10 * vmin, 60) + "px");
+  root.setProperty("--fire", clampPx(74, 18 * vmin, 108) + "px");
+  root.setProperty("--fire-sm", clampPx(60, 14.5 * vmin, 86) + "px");
+  root.setProperty("--gap", Math.max(10, Math.min(20, 2.6 * vmin)) + "px");
+  root.setProperty("--pad", Math.max(10, Math.min(18, 2.2 * vmin)) + "px");
+  root.setProperty("--ctlOpacity", settings.ctlOpacity / 100);
   document.getElementById("ctlSize").value = settings.ctlSize;
   document.getElementById("ctlOpacity").value = settings.ctlOpacity;
   document.getElementById("ctlSizeVal").textContent = settings.ctlSize + "%";
@@ -933,6 +948,7 @@ document.querySelectorAll("[data-weapon]").forEach(b => {
 });
 applyCtlAppearance();
 refreshSettingButtons();
+window.addEventListener("resize", applyCtlAppearance);
 
 // ---------- WebRTC LAN, host + up to 3 guests ----------
 let netRole = null, guests = [], myPC = null, myDC = null, pendingPC = null;
