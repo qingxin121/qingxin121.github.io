@@ -1051,6 +1051,10 @@ function sendInput() {
                fire: firing || !!keys[" "] };
   myDC.send(JSON.stringify(Object.assign({ t: "input" }, inp)));
 }
+// offline cache: after first online visit, playable with no network
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
 </script>
 </body>
 </html>
