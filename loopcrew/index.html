@@ -1,0 +1,801 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Loop Crew｜过去的自己</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { height:100%; }
+  body {
+    font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:#0b0e1a; color:#e8ecf8; overflow:hidden;
+    display:flex; justify-content:center;
+  }
+  #app { width:100%; max-width:540px; height:100dvh; display:flex; flex-direction:column; }
+  #hud {
+    display:flex; align-items:center; gap:8px; padding:8px 12px 4px;
+    font-size:13px; white-space:nowrap;
+  }
+  #hud .title { font-weight:700; font-size:15px; letter-spacing:.5px; }
+  #hud .stat { color:#9fb0d8; }
+  #hud .stat b { color:#fff; font-variant-numeric:tabular-nums; }
+  #hud .spacer { flex:1; }
+  .iconbtn {
+    background:#1a2140; color:#dbe4ff; border:1px solid #2c3866; border-radius:8px;
+    padding:5px 10px; font-size:13px; cursor:pointer;
+  }
+  .iconbtn:active { background:#27325e; }
+  #timebar-wrap { height:6px; margin:2px 12px 0; background:#1a2140; border-radius:3px; overflow:hidden; }
+  #timebar { height:100%; width:100%; background:linear-gradient(90deg,#37e0c8,#4da3ff); border-radius:3px; }
+  #timebar.low { background:linear-gradient(90deg,#ff5d5d,#ffb84d); }
+  #hint { padding:6px 12px 2px; font-size:13px; color:#aebadd; min-height:22px; line-height:1.35; }
+  #stage { position:relative; flex:1; min-height:0; margin:4px 8px; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:12px; background:#11162b; }
+  .overlay {
+    position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
+    gap:14px; padding:20px; text-align:center; border-radius:12px; z-index:5;
+  }
+  .overlay.show { display:flex; }
+  #menu { background:rgba(9,12,26,.94); }
+  #menu h1 { font-size:34px; letter-spacing:2px; }
+  #menu h1 span { color:#37e0c8; }
+  #menu .sub { color:#9fb0d8; font-size:14px; line-height:1.6; max-width:340px; }
+  #level-grid { display:grid; grid-template-columns:repeat(4,64px); gap:10px; }
+  .lvbtn {
+    height:64px; border-radius:12px; border:1px solid #2c3866; background:#161e3d; color:#fff;
+    font-size:20px; font-weight:700; cursor:pointer; position:relative;
+  }
+  .lvbtn small { display:block; font-size:10px; font-weight:400; color:#8fa1cc; margin-top:2px; }
+  .lvbtn.locked { opacity:.35; }
+  .lvbtn.done { border-color:#37e0c8; }
+  .bigbtn {
+    background:linear-gradient(135deg,#37e0c8,#4da3ff); color:#06202b; border:none; border-radius:14px;
+    padding:14px 42px; font-size:19px; font-weight:800; cursor:pointer; letter-spacing:2px;
+    box-shadow:0 6px 24px rgba(55,224,200,.35);
+  }
+  .bigbtn:active { transform:scale(.97); }
+  .ghostbtn {
+    background:transparent; color:#9fb0d8; border:1px solid #2c3866; border-radius:12px;
+    padding:10px 26px; font-size:15px; cursor:pointer;
+  }
+  #observe { background:transparent; justify-content:flex-end; padding-bottom:26px; pointer-events:none; }
+  #observe .panel {
+    pointer-events:auto; background:rgba(10,14,30,.88); border:1px solid #2c3866; border-radius:16px;
+    padding:14px 18px; display:flex; flex-direction:column; align-items:center; gap:10px; max-width:92%;
+  }
+  #observe .lvname { font-size:17px; font-weight:700; }
+  #observe .lvhint { font-size:13px; color:#aebadd; line-height:1.55; }
+  #pause { background:#0b0e1a; z-index:6; }
+  #pause h2, #win h2 { font-size:26px; letter-spacing:2px; }
+  #win { background:rgba(9,12,26,.92); z-index:6; }
+  #win .stats { font-size:16px; line-height:2; color:#c6d2f2; }
+  #win .stats b { color:#37e0c8; font-size:20px; }
+  #win .row { display:flex; gap:12px; }
+  #paradox-flash {
+    position:absolute; inset:0; border-radius:12px; z-index:7; display:none;
+    align-items:center; justify-content:center; flex-direction:column; gap:8px;
+    background:rgba(120,10,20,.45); pointer-events:none;
+  }
+  #paradox-flash.show { display:flex; }
+  #paradox-flash .big { font-size:30px; font-weight:900; letter-spacing:4px; color:#ffd7d7; text-shadow:0 0 24px #ff2d2d; }
+  #paradox-flash .small { font-size:14px; color:#ffc9c9; }
+  #controls {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:6px 18px calc(12px + env(safe-area-inset-bottom));
+  }
+  #dpad { position:relative; width:150px; height:150px; flex:none; }
+  .dbtn {
+    position:absolute; width:50px; height:50px; border-radius:14px; border:1px solid #2c3866;
+    background:#1a2140; color:#dbe4ff; font-size:20px; cursor:pointer; touch-action:none; user-select:none;
+    display:flex; align-items:center; justify-content:center;
+  }
+  .dbtn.on { background:#33509e; }
+  #btn-up { left:50px; top:0; } #btn-down { left:50px; top:100px; }
+  #btn-left { left:0; top:50px; } #btn-right { left:100px; top:50px; }
+  #side-btns { display:flex; flex-direction:column; gap:12px; align-items:center; }
+  #btn-rewind {
+    width:96px; height:96px; border-radius:50%; border:none; cursor:pointer; touch-action:none; user-select:none;
+    background:radial-gradient(circle at 35% 30%,#7df0dd,#1fbfa8 60%,#128a78);
+    color:#04241e; font-size:19px; font-weight:900; letter-spacing:2px;
+    box-shadow:0 8px 26px rgba(55,224,200,.4);
+  }
+  #btn-rewind:active { transform:scale(.95); }
+  #btn-rewind small { display:block; font-size:10px; font-weight:600; letter-spacing:0; }
+  .keys-hint { font-size:11px; color:#5f6f9c; text-align:center; padding-bottom:2px; }
+  @media (hover:hover) and (pointer:fine) { #controls { opacity:.92; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud">
+    <div class="title">Loop Crew</div>
+    <div class="stat" id="hud-level">第1关</div>
+    <div class="stat">循环 <b id="hud-loop">1</b></div>
+    <div class="stat">分身 <b id="hud-clones">0</b></div>
+    <div class="stat">⏱ <b id="hud-time">15.0</b></div>
+    <div class="spacer"></div>
+    <button class="iconbtn" id="btn-restart" title="重开本关">↺ 重开</button>
+    <button class="iconbtn" id="btn-pause" title="暂停">⏸</button>
+    <button class="iconbtn" id="btn-menu" title="选关">☰</button>
+  </div>
+  <div id="timebar-wrap"><div id="timebar"></div></div>
+  <div id="hint"></div>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div class="overlay show" id="menu">
+      <h1>Loop <span>Crew</span></h1>
+      <div class="sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。</div>
+      <div id="level-grid"></div>
+      <button class="bigbtn" id="btn-start">开始游戏</button>
+      <div class="sub" style="font-size:12px">手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停</div>
+    </div>
+    <div class="overlay" id="observe">
+      <div class="panel">
+        <div class="lvname" id="observe-name"></div>
+        <div class="lvhint" id="observe-hint"></div>
+        <button class="bigbtn" id="btn-begin">开始循环</button>
+      </div>
+    </div>
+    <div class="overlay" id="pause">
+      <h2>已暂停</h2>
+      <div class="sub" style="color:#9fb0d8">时间冻结，地图已遮挡。</div>
+      <button class="bigbtn" id="btn-resume">继续</button>
+      <button class="ghostbtn" id="btn-pause-menu">回到选关</button>
+    </div>
+    <div class="overlay" id="win">
+      <h2>🎉 通关！</h2>
+      <div class="stats" id="win-stats"></div>
+      <div class="row">
+        <button class="ghostbtn" id="btn-win-menu">选关</button>
+        <button class="bigbtn" id="btn-next">下一关</button>
+      </div>
+    </div>
+    <div id="paradox-flash">
+      <div class="big">时间悖论</div>
+      <div class="small">过去的你看见了你，循环崩塌了…</div>
+    </div>
+  </div>
+  <div id="controls">
+    <div id="dpad">
+      <button class="dbtn" id="btn-up" data-dir="up">▲</button>
+      <button class="dbtn" id="btn-left" data-dir="left">◀</button>
+      <button class="dbtn" id="btn-right" data-dir="right">▶</button>
+      <button class="dbtn" id="btn-down" data-dir="down">▼</button>
+    </div>
+    <div id="side-btns">
+      <button id="btn-rewind">倒带<small>REWIND</small></button>
+      <div class="keys-hint">R 倒带 · Esc 暂停</div>
+    </div>
+  </div>
+</div>
+<script>
+"use strict";
+// ============ 关卡数据 ============
+// # 墙  S 出生点  E 出口  a/b/c 踏板  A/B/C 对应门
+const LEVELS = [
+  { name:"初次倒带", loop:15, vision:false,
+    hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。",
+    map:[
+      "#########",
+      "#...E...#",
+      "#.......#",
+      "####A####",
+      "#.......#",
+      "#.......#",
+      "#..a....#",
+      "#.......#",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"看见自己", loop:15, vision:true,
+    hint:"分身有视野（红色扇形），朝向它最后面对的方向。从右边走上踏板、面朝墙站住倒带，视野就对着墙。",
+    map:[
+      "#########",
+      "#...E...#",
+      "#.......#",
+      "####A####",
+      "#.......#",
+      "#a......#",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"墙后安全", loop:15, vision:true,
+    hint:"墙能挡住视线。让分身面朝右踩住踏板，它的视野会被中间的墙挡住，你从右边绕过去。",
+    map:[
+      "#########",
+      "#...E...#",
+      "####A####",
+      "#.......#",
+      "#...#...#",
+      "#...#...#",
+      "#.a.#...#",
+      "#...#...#",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"双门双踏板", loop:15, vision:true,
+    hint:"两扇门、两个踏板。先留一个分身踩 a，再留一个分身踩 b，第三轮一口气通过。",
+    map:[
+      "#########",
+      "#...E...#",
+      "####B####",
+      "#...b...#",
+      "#.......#",
+      "####A####",
+      "#.......#",
+      "#.a.....#",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"限时开门", loop:15, vision:true,
+    hint:"高手解法：一轮里先踩 a 几秒，再走去踩 b 倒带。下一轮趁门 A 开着先过去，门 B 随后打开。分两次留分身也能过，就是循环多。",
+    map:[
+      "#########",
+      "#...E...#",
+      "####B####",
+      "#.......#",
+      "####A####",
+      "#.......#",
+      "#.a...b.#",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"分身接力", loop:15, vision:true,
+    hint:"三扇门接力。每个分身负责一个踏板，注意别在他们赶路时撞进视野。",
+    map:[
+      "#########",
+      "#...E...#",
+      "####C####",
+      "#..c....#",
+      "####B####",
+      "#....b..#",
+      "####A####",
+      "#.a.....#",
+      "#...S...#",
+      "#########"] },
+  { name:"窄道", loop:15, vision:true,
+    hint:"踏板在窄道中间。先绕到侧边，再横着走上踏板倒带，让分身的视野朝向侧墙，你才能从它身边挤过去。",
+    map:[
+      "#########",
+      "#...E...#",
+      "####A####",
+      "#.......#",
+      "####.####",
+      "#...a...#",
+      "####.####",
+      "#.......#",
+      "#...S...#",
+      "#########"] },
+  { name:"综合考验", loop:18, vision:true,
+    hint:"两扇门、两个踏板，位置一左一右。规划好每个分身的站位朝向，别被任何一个看见。",
+    map:[
+      "##########",
+      "#....E...#",
+      "#####B####",
+      "#........#",
+      "#.b......#",
+      "####A#####",
+      "#........#",
+      "#......a.#",
+      "#........#",
+      "#....S...#",
+      "##########"] },
+];
+
+const DT = 1/60;            // 固定逻辑步长，保证分身重演一致
+const SPEED = 3.4;          // 格/秒
+const RADIUS = 0.30;        // 角色半径（格）
+const VIEW_RANGE = 3.4;     // 分身视野距离（格）
+const VIEW_HALF = 36*Math.PI/180; // 视野半角
+const SAFE_R = 0.95;        // 出生点安全区半径
+const PAD_R = 0.42;         // 踏板判定半径
+const DOOR_COLORS = {A:"#ffb84d", B:"#4da3ff", C:"#c77dff"};
+
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+const $ = id => document.getElementById(id);
+
+// ============ 状态 ============
+let screen = "menu";        // menu | observe | playing | paused | paradox | win
+let levelIdx = 0;
+let level = null;           // 解析后的关卡
+let player = {x:0, y:0, angle:-Math.PI/2};
+let clones = [];            // 每条 = 一轮的行动记录 [{x,y,angle},...]
+let recording = [];
+let loopT = 0;              // 本轮已用时间
+let loopCount = 1;
+let paradoxCount = 0;
+let totalTime = 0;          // 有效操作总时长（不含暂停/观察）
+let paradoxTimer = 0;
+let rewindFx = 0;
+let doorState = {};         // id -> bool
+let progress = 0;           // 已解锁到第几关（下标）
+let best = {};              // 关卡下标 -> {loops, paradox, time}
+try {
+  progress = Math.min(LEVELS.length-1, parseInt(localStorage.getItem("loopcrew_progress")||"0",10)||0);
+  best = JSON.parse(localStorage.getItem("loopcrew_best")||"{}");
+} catch(e) {}
+
+function parseLevel(def){
+  const rows = def.map, cols = rows[0].length;
+  const L = {def, cols, rows:rows.length, walls:new Set(), pads:[], doors:[], spawn:null, exit:null};
+  rows.forEach((row,y)=>{ [...row].forEach((ch,x)=>{
+    if (ch==="#") L.walls.add(x+","+y);
+    else if (ch==="S") L.spawn = {x:x+0.5, y:y+0.5};
+    else if (ch==="E") L.exit = {x:x+0.5, y:y+0.5};
+    else if (ch>="a"&&ch<="c") L.pads.push({x:x+0.5, y:y+0.5, id:ch.toUpperCase()});
+    else if (ch>="A"&&ch<="C") L.doors.push({tx:x, ty:y, x:x+0.5, y:y+0.5, id:ch});
+  });});
+  return L;
+}
+
+function clonePosAt(rec, t){
+  const i = Math.min(rec.length-1, Math.floor(t/DT));
+  return rec[Math.max(0,i)];
+}
+
+function isSolidTile(tx, ty){
+  if (tx<0||ty<0||tx>=level.cols||ty>=level.rows) return true;
+  if (level.walls.has(tx+","+ty)) return true;
+  for (const d of level.doors)
+    if (d.tx===tx && d.ty===ty && !doorState[d.id]) return true;
+  return false;
+}
+
+function circleHitsSolid(x, y){
+  const x0=Math.floor(x-RADIUS), x1=Math.floor(x+RADIUS);
+  const y0=Math.floor(y-RADIUS), y1=Math.floor(y+RADIUS);
+  for (let ty=y0; ty<=y1; ty++) for (let tx=x0; tx<=x1; tx++){
+    if (!isSolidTile(tx,ty)) continue;
+    // 门在脚下关闭时允许走出去，不把人卡死在门里
+    if (tx===Math.floor(player.x) && ty===Math.floor(player.y)) continue;
+    const cx=Math.max(tx,Math.min(x,tx+1)), cy=Math.max(ty,Math.min(y,ty+1));
+    if ((x-cx)*(x-cx)+(y-cy)*(y-cy) < RADIUS*RADIUS) return true;
+  }
+  return false;
+}
+
+function updateDoors(){
+  const actors = [player, ...clones.map(r=>clonePosAt(r,loopT))];
+  for (const d of level.doors){
+    doorState[d.id] = level.pads.some(p=>p.id===d.id &&
+      actors.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<PAD_R));
+  }
+}
+
+// 视线是否被墙/关闭的门挡住（线段采样，步长远小于格子）
+function losClear(x0,y0,x1,y1){
+  const dist = Math.hypot(x1-x0,y1-y0);
+  const steps = Math.max(1, Math.ceil(dist/0.04));
+  for (let i=1;i<steps;i++){
+    const t=i/steps, x=x0+(x1-x0)*t, y=y0+(y1-y0)*t;
+    if (isSolidTile(Math.floor(x),Math.floor(y))) return false;
+  }
+  return true;
+}
+
+function angleDiff(a,b){
+  let d = a-b;
+  while (d>Math.PI) d-=2*Math.PI;
+  while (d<-Math.PI) d+=2*Math.PI;
+  return Math.abs(d);
+}
+
+function checkParadox(){
+  if (!level.def.vision || loopT<0.5) return false;
+  if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < SAFE_R) return false;
+  for (const rec of clones){
+    const c = clonePosAt(rec, loopT);
+    const dx=player.x-c.x, dy=player.y-c.y, dist=Math.hypot(dx,dy);
+    if (dist>VIEW_RANGE || dist<0.5) continue; // 分身身体周围是盲区，可贴身挤过去
+    if (angleDiff(Math.atan2(dy,dx), c.angle) > VIEW_HALF) continue;
+    if (losClear(c.x,c.y,player.x,player.y)) return true;
+  }
+  return false;
+}
+
+// ============ 流程 ============
+function loadLevel(idx){
+  levelIdx = idx;
+  level = parseLevel(LEVELS[idx]);
+  clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0;
+  resetLoop();
+  screen = "observe";
+  $("observe-name").textContent = "第"+(idx+1)+"关 · "+LEVELS[idx].name;
+  $("observe-hint").textContent = LEVELS[idx].hint;
+  $("hint").textContent = LEVELS[idx].hint;
+  syncUI();
+}
+
+function resetLoop(){
+  player = {x:level.spawn.x, y:level.spawn.y, angle:-Math.PI/2};
+  loopT = 0;
+  recording = [{x:player.x, y:player.y, angle:player.angle}];
+  updateDoors();
+}
+
+function startLoop(){
+  if (screen!=="observe") return;
+  screen = "playing";
+  syncUI();
+}
+
+function doRewind(){
+  if (screen!=="playing") return;
+  clones.push(recording);
+  loopCount++;
+  resetLoop();
+  rewindFx = 0.35;
+  sfx("rewind");
+  syncUI();
+}
+
+function doParadox(){
+  screen = "paradox";
+  paradoxTimer = 0.9;
+  paradoxCount++;
+  sfx("paradox");
+  syncUI();
+}
+
+function finishParadox(){
+  clones = []; loopCount = 1;
+  resetLoop();
+  screen = "observe";
+  syncUI();
+}
+
+function doWin(){
+  screen = "win";
+  sfx("win");
+  const rec = {loops:loopCount, paradox:paradoxCount, time:Math.round(totalTime*10)/10};
+  const old = best[levelIdx];
+  const better = !old || rec.loops<old.loops ||
+    (rec.loops===old.loops && (rec.paradox<old.paradox ||
+    (rec.paradox===old.paradox && rec.time<old.time)));
+  if (better) best[levelIdx] = rec;
+  if (levelIdx>=progress && levelIdx<LEVELS.length-1) progress = levelIdx+1;
+  try {
+    localStorage.setItem("loopcrew_progress", String(progress));
+    localStorage.setItem("loopcrew_best", JSON.stringify(best));
+  } catch(e) {}
+  $("win-stats").innerHTML =
+    "循环次数 <b>"+rec.loops+"</b>　时间悖论 <b>"+rec.paradox+"</b><br>用时 <b>"+rec.time+"s</b>" +
+    (better ? "<br>🏆 新纪录！" : "<br>最佳：循环 "+best[levelIdx].loops+" · 悖论 "+best[levelIdx].paradox+" · "+best[levelIdx].time+"s");
+  $("btn-next").textContent = levelIdx<LEVELS.length-1 ? "下一关" : "回到选关";
+  buildLevelGrid();
+  syncUI();
+}
+
+function restartLevel(){
+  if (!level) return;
+  clones = []; loopCount = 1;
+  resetLoop();
+  screen = "observe";
+  syncUI();
+}
+
+function toMenu(){
+  screen = "menu";
+  buildLevelGrid();
+  syncUI();
+}
+
+// ============ 输入 ============
+const keys = new Set();
+const touchDirs = new Set();
+addEventListener("keydown", e=>{
+  const k = e.key.toLowerCase();
+  if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
+  keys.add(k);
+  if (k==="r") doRewind();
+  if (k==="escape" || k==="p") togglePause();
+  if (k==="enter" || k===" "){
+    if (screen==="menu") loadLevel(progress);
+    else if (screen==="observe") startLoop();
+    else if (screen==="win") nextLevel();
+  }
+});
+addEventListener("keyup", e=>keys.delete(e.key.toLowerCase()));
+
+function inputVector(){
+  let x=0, y=0;
+  if (keys.has("a")||keys.has("arrowleft")||touchDirs.has("left")) x-=1;
+  if (keys.has("d")||keys.has("arrowright")||touchDirs.has("right")) x+=1;
+  if (keys.has("w")||keys.has("arrowup")||touchDirs.has("up")) y-=1;
+  if (keys.has("s")||keys.has("arrowdown")||touchDirs.has("down")) y+=1;
+  if (x&&y){ x*=Math.SQRT1_2; y*=Math.SQRT1_2; }
+  return {x,y};
+}
+
+document.querySelectorAll(".dbtn").forEach(btn=>{
+  const dir = btn.dataset.dir;
+  const on = e=>{ e.preventDefault(); touchDirs.add(dir); btn.classList.add("on"); initAudio(); };
+  const off = e=>{ e.preventDefault(); touchDirs.delete(dir); btn.classList.remove("on"); };
+  btn.addEventListener("pointerdown", on);
+  btn.addEventListener("pointerup", off);
+  btn.addEventListener("pointercancel", off);
+  btn.addEventListener("pointerleave", off);
+  btn.addEventListener("contextmenu", e=>e.preventDefault());
+});
+
+function togglePause(){
+  if (screen==="playing"){ screen="paused"; syncUI(); }
+  else if (screen==="paused"){ screen="playing"; syncUI(); }
+}
+function nextLevel(){
+  if (levelIdx<LEVELS.length-1) loadLevel(levelIdx+1);
+  else toMenu();
+}
+
+$("btn-start").addEventListener("click", ()=>{ initAudio(); loadLevel(progress); });
+$("btn-begin").addEventListener("click", ()=>{ initAudio(); startLoop(); });
+$("btn-rewind").addEventListener("click", ()=>{ initAudio(); doRewind(); });
+$("btn-pause").addEventListener("click", togglePause);
+$("btn-resume").addEventListener("click", togglePause);
+$("btn-restart").addEventListener("click", restartLevel);
+$("btn-menu").addEventListener("click", toMenu);
+$("btn-pause-menu").addEventListener("click", toMenu);
+$("btn-win-menu").addEventListener("click", toMenu);
+$("btn-next").addEventListener("click", nextLevel);
+
+function buildLevelGrid(){
+  const grid = $("level-grid");
+  grid.innerHTML = "";
+  LEVELS.forEach((lv,i)=>{
+    const b = document.createElement("button");
+    b.className = "lvbtn" + (i>progress?" locked":"") + (best[i]?" done":"");
+    b.innerHTML = (i+1) + "<small>" + (i>progress ? "🔒" : lv.name) + "</small>";
+    b.addEventListener("click", ()=>{ if (i<=progress){ initAudio(); loadLevel(i); } });
+    grid.appendChild(b);
+  });
+}
+
+function syncUI(){
+  $("menu").classList.toggle("show", screen==="menu");
+  $("observe").classList.toggle("show", screen==="observe");
+  $("pause").classList.toggle("show", screen==="paused");
+  $("win").classList.toggle("show", screen==="win");
+  $("paradox-flash").classList.toggle("show", screen==="paradox");
+  if (level) $("hud-level").textContent = "第"+(levelIdx+1)+"关 · "+level.def.name;
+}
+
+// ============ 音效（WebAudio 合成，无外部文件） ============
+let audioCtx = null;
+function initAudio(){
+  if (!audioCtx){
+    try { audioCtx = new (window.AudioContext||window.webkitAudioContext)(); } catch(e) {}
+  }
+  if (audioCtx && audioCtx.state==="suspended") audioCtx.resume();
+}
+function tone(freq0, freq1, dur, type, vol){
+  if (!audioCtx) return;
+  const t = audioCtx.currentTime;
+  const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+  o.type = type||"sine";
+  o.frequency.setValueAtTime(freq0,t);
+  o.frequency.exponentialRampToValueAtTime(Math.max(30,freq1), t+dur);
+  g.gain.setValueAtTime(vol||0.12,t);
+  g.gain.exponentialRampToValueAtTime(0.001,t+dur);
+  o.connect(g).connect(audioCtx.destination);
+  o.start(t); o.stop(t+dur);
+}
+function sfx(name){
+  if (!audioCtx) return;
+  if (name==="rewind") tone(900,180,0.28,"sawtooth",0.05);
+  else if (name==="paradox"){ tone(220,55,0.6,"square",0.10); tone(233,58,0.6,"square",0.08); }
+  else if (name==="win"){ [523,659,784,1047].forEach((f,i)=>setTimeout(()=>tone(f,f,0.22,"sine",0.12),i*110)); }
+}
+
+// ============ 逻辑步进 ============
+function step(){
+  if (screen==="paradox"){
+    paradoxTimer -= DT;
+    if (paradoxTimer<=0) finishParadox();
+    return;
+  }
+  if (screen!=="playing") return;
+  loopT += DT;
+  totalTime += DT;
+  if (rewindFx>0) rewindFx -= DT;
+
+  const v = inputVector();
+  if (v.x||v.y){
+    player.angle = Math.atan2(v.y,v.x);
+    const nx = player.x + v.x*SPEED*DT;
+    if (!circleHitsSolid(nx,player.y)) player.x = nx;
+    const ny = player.y + v.y*SPEED*DT;
+    if (!circleHitsSolid(player.x,ny)) player.y = ny;
+  }
+  recording.push({x:player.x, y:player.y, angle:player.angle});
+  updateDoors();
+
+  if (Math.hypot(player.x-level.exit.x, player.y-level.exit.y) < 0.42){ doWin(); return; }
+  if (checkParadox()){ doParadox(); return; }
+  if (loopT >= level.def.loop) doRewind();
+}
+
+// ============ 渲染 ============
+function resize(){
+  const stage = $("stage");
+  const dpr = Math.min(2, window.devicePixelRatio||1);
+  canvas.width = stage.clientWidth*dpr;
+  canvas.height = stage.clientHeight*dpr;
+}
+addEventListener("resize", resize);
+
+function rayDist(x,y,angle){
+  const stepLen = 0.03;
+  let d = 0;
+  while (d<VIEW_RANGE){
+    d += stepLen;
+    const px=x+Math.cos(angle)*d, py=y+Math.sin(angle)*d;
+    if (isSolidTile(Math.floor(px),Math.floor(py))) return d-stepLen;
+  }
+  return VIEW_RANGE;
+}
+
+function drawActor(x,y,angle,tile,ox,oy,fill,ring,label){
+  const cx=ox+x*tile, cy=oy+y*tile, r=RADIUS*tile;
+  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI);
+  ctx.fillStyle=fill; ctx.fill();
+  ctx.lineWidth=Math.max(2,tile*0.05); ctx.strokeStyle=ring; ctx.stroke();
+  // 朝向小三角
+  const tx=cx+Math.cos(angle)*r*1.25, ty=cy+Math.sin(angle)*r*1.25;
+  ctx.beginPath();
+  ctx.moveTo(tx,ty);
+  ctx.lineTo(cx+Math.cos(angle+2.5)*r*0.75, cy+Math.sin(angle+2.5)*r*0.75);
+  ctx.lineTo(cx+Math.cos(angle-2.5)*r*0.75, cy+Math.sin(angle-2.5)*r*0.75);
+  ctx.closePath(); ctx.fillStyle=ring; ctx.fill();
+  if (label){
+    ctx.fillStyle="#fff"; ctx.font="700 "+Math.max(10,tile*0.34)+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(label,cx,cy);
+  }
+}
+
+function render(){
+  const W=canvas.width, H=canvas.height;
+  ctx.clearRect(0,0,W,H);
+  if (!level) return;
+  const tile = Math.min(W/level.cols, H/level.rows);
+  const ox = (W-tile*level.cols)/2, oy = (H-tile*level.rows)/2;
+  const X = gx=>ox+gx*tile, Y = gy=>oy+gy*tile;
+
+  // 地板
+  for (let y=0;y<level.rows;y++) for (let x=0;x<level.cols;x++){
+    ctx.fillStyle = (x+y)%2 ? "#141b36" : "#121830";
+    ctx.fillRect(X(x),Y(y),tile+1,tile+1);
+  }
+  // 出生安全区
+  ctx.beginPath();
+  ctx.arc(X(level.spawn.x),Y(level.spawn.y),SAFE_R*tile,0,2*Math.PI);
+  ctx.fillStyle="rgba(77,163,255,.10)"; ctx.fill();
+  ctx.setLineDash([6,6]); ctx.strokeStyle="rgba(77,163,255,.45)"; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="rgba(140,180,255,.8)";
+  ctx.font=Math.max(10,tile*0.26)+"px sans-serif"; ctx.textAlign="center";
+  ctx.fillText("安全区", X(level.spawn.x), Y(level.spawn.y)+SAFE_R*tile+tile*0.22);
+
+  // 出口
+  const ex=X(level.exit.x), ey=Y(level.exit.y);
+  const pulse = 0.36+0.05*Math.sin(performance.now()/280);
+  ctx.beginPath(); ctx.arc(ex,ey,pulse*tile,0,2*Math.PI);
+  ctx.fillStyle="rgba(55,224,140,.25)"; ctx.fill();
+  ctx.lineWidth=3; ctx.strokeStyle="#37e08c"; ctx.stroke();
+  ctx.fillStyle="#a9ffd2"; ctx.font="700 "+Math.max(11,tile*0.3)+"px sans-serif";
+  ctx.textBaseline="middle"; ctx.fillText("出口",ex,ey);
+
+  // 踏板
+  const actors=[player,...clones.map(r=>clonePosAt(r,loopT))];
+  for (const p of level.pads){
+    const on = actors.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<PAD_R);
+    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),0.36*tile,0,2*Math.PI);
+    ctx.fillStyle = on ? DOOR_COLORS[p.id] : "rgba(255,255,255,.08)";
+    ctx.fill();
+    ctx.lineWidth=2.5; ctx.strokeStyle=DOOR_COLORS[p.id]; ctx.stroke();
+    ctx.fillStyle = on ? "#1a1206" : DOOR_COLORS[p.id];
+    ctx.font="800 "+Math.max(11,tile*0.32)+"px sans-serif";
+    ctx.fillText(p.id, X(p.x), Y(p.y));
+  }
+
+  // 门
+  for (const d of level.doors){
+    const open = doorState[d.id];
+    ctx.fillStyle = open ? "rgba(255,255,255,.05)" : DOOR_COLORS[d.id];
+    ctx.fillRect(X(d.tx)+2,Y(d.ty)+2,tile-4,tile-4);
+    ctx.strokeStyle=DOOR_COLORS[d.id]; ctx.lineWidth=2;
+    ctx.strokeRect(X(d.tx)+2,Y(d.ty)+2,tile-4,tile-4);
+    ctx.fillStyle = open ? DOOR_COLORS[d.id] : "#1a1206";
+    ctx.font="800 "+Math.max(11,tile*0.34)+"px sans-serif";
+    ctx.fillText(d.id, X(d.x), Y(d.y));
+  }
+
+  // 墙
+  for (const key of level.walls){
+    const [x,y]=key.split(",").map(Number);
+    ctx.fillStyle="#2a3560";
+    ctx.fillRect(X(x),Y(y),tile+1,tile+1);
+    ctx.fillStyle="#354273";
+    ctx.fillRect(X(x),Y(y),tile+1,Math.max(3,tile*0.14));
+  }
+
+  // 分身视野（带遮挡的扇形）
+  if (level.def.vision){
+    for (const rec of clones){
+      const c = clonePosAt(rec,loopT);
+      ctx.beginPath();
+      const rays=28, inner=0.5; // 与判定一致：身体周围 0.5 格是盲区
+      for (let i=0;i<=rays;i++){
+        const a=c.angle-VIEW_HALF+(2*VIEW_HALF)*i/rays;
+        const d=Math.max(inner,rayDist(c.x,c.y,a));
+        const px=X(c.x+Math.cos(a)*d), py=Y(c.y+Math.sin(a)*d);
+        if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+      }
+      ctx.arc(X(c.x),Y(c.y),inner*tile,c.angle+VIEW_HALF,c.angle-VIEW_HALF,true);
+      ctx.closePath();
+      ctx.fillStyle="rgba(255,70,70,.20)"; ctx.fill();
+      ctx.strokeStyle="rgba(255,90,90,.35)"; ctx.lineWidth=1; ctx.stroke();
+    }
+  }
+
+  // 分身
+  clones.forEach((rec,i)=>{
+    const c=clonePosAt(rec,loopT);
+    drawActor(c.x,c.y,c.angle,tile,ox,oy,"rgba(167,139,250,.55)","#a78bfa",String(i+1));
+  });
+  // 当前玩家
+  drawActor(player.x,player.y,player.angle,tile,ox,oy,"#37e0c8","#eafffa",null);
+
+  // 倒带特效
+  if (rewindFx>0){
+    ctx.fillStyle="rgba(77,163,255,"+(rewindFx*0.55)+")";
+    ctx.fillRect(0,0,W,H);
+  }
+}
+
+function updateHUD(){
+  if (!level) return;
+  const remain = Math.max(0, level.def.loop-loopT);
+  $("hud-loop").textContent = loopCount;
+  $("hud-clones").textContent = clones.length;
+  $("hud-time").textContent = remain.toFixed(1);
+  const bar = $("timebar");
+  bar.style.width = (remain/level.def.loop*100)+"%";
+  bar.classList.toggle("low", remain<3 && screen==="playing");
+}
+
+// ============ 主循环（固定步长逻辑 + 渲染分离） ============
+let lastTs = 0, acc = 0;
+function frame(ts){
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  let dt = (ts-lastTs)/1000;
+  lastTs = ts;
+  if (dt>0.25) dt = 0.25;   // 切后台回来不跳步
+  acc += dt;
+  while (acc>=DT){ step(); acc-=DT; }
+  render();
+  updateHUD();
+}
+
+// 初始化：先载入当前进度关卡作背景，再显示菜单
+level = parseLevel(LEVELS[progress]);
+levelIdx = progress;
+resetLoop();
+$("hint").textContent = LEVELS[progress].hint;
+buildLevelGrid();
+resize();
+syncUI();
+requestAnimationFrame(frame);
+
+// 供自动化测试读取状态
+window.__lc = {
+  get screen(){return screen;}, get levelIdx(){return levelIdx;},
+  get clones(){return clones.length;}, get loopCount(){return loopCount;},
+  get player(){return player;}, LEVELS
+};
+</script>
+</body>
+</html>
