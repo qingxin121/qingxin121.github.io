@@ -128,7 +128,7 @@
     <canvas id="game"></canvas>
     <div class="overlay show" id="menu">
       <h1>Loop <span>Crew</span></h1>
-      <div class="sub" id="menu-sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。</div>
+      <div class="sub" id="menu-sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环次数有限 · 碎片◆没捡齐出口不开 · 双踏板要同时踩 · 小心巡逻守卫</div>
       <div id="level-grid"></div>
       <button class="bigbtn" id="btn-start">开始游戏</button>
       <div class="sub" id="menu-controls" style="font-size:12px">手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停</div>
@@ -177,8 +177,8 @@
 // ============ 关卡数据 ============
 // # 墙  S 出生点  E 出口  a/b/c 踏板  A/B/C 对应门
 const LEVELS = [
-  { name:"初次倒带", loop:15, vision:false, target:2,
-    hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。",
+  { name:"初次倒带", loop:15, vision:false, target:2, maxLoops:3,
+    hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。循环次数有限，别浪费。",
     map:[
       "#########",
       "#...E...#",
@@ -191,7 +191,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"看见自己", loop:14, vision:true, target:2,
+  { name:"看见自己", loop:14, vision:true, target:2, maxLoops:3,
     hint:"分身有视野（红色扇形），朝向它最后面对的方向。从右边走上踏板、面朝墙站住倒带，视野就对着墙。",
     map:[
       "#########",
@@ -203,7 +203,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"墙后安全", loop:14, vision:true, target:2,
+  { name:"墙后安全", loop:14, vision:true, target:2, maxLoops:3,
     hint:"墙能挡住视线。让分身面朝右踩住踏板，它的视野会被中间的墙挡住，你从右边绕过去。",
     map:[
       "#########",
@@ -217,7 +217,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"双门双踏板", loop:13, vision:true, target:3,
+  { name:"双门双踏板", loop:13, vision:true, target:3, maxLoops:4,
     hint:"两扇门、两个踏板。先留一个分身踩 a，再留一个分身踩 b，第三轮一口气通过。",
     map:[
       "#########",
@@ -231,34 +231,35 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"限时开门", loop:13, vision:true, target:2,
-    hint:"高手解法：一轮里先踩 a 几秒，再走去踩 b 倒带。下一轮趁门 A 开着先过去，门 B 随后打开。分两次留分身也能过，就是循环多。",
+  { name:"限时开门", loop:13, vision:true, target:2, maxLoops:3,
+    hint:"一轮里先踩 a 几秒，再走去踩 b 倒带。下一轮趁门 A 开着先过去，顺路捡时间碎片◆，门 B 随后打开。碎片没捡齐出口不开。",
     map:[
       "#########",
       "#...E...#",
       "####B####",
-      "#.......#",
+      "#*......#",
       "####A####",
       "#.......#",
       "#.a...b.#",
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"分身接力", loop:14, vision:true, target:4, viewRange:3.6,
-    hint:"三扇门接力。每个分身负责一个踏板，注意别在他们赶路时撞进视野。",
+  { name:"分身接力", loop:14, vision:true, target:4, maxLoops:4, viewRange:3.6,
+    hint:"三扇门接力，循环刚好够用，一轮都不能浪费。顶层还有一块碎片◆要捡。",
     map:[
       "#########",
       "#...E...#",
       "####C####",
-      "#..c....#",
+      "#..c...*#",
       "####B####",
       "#....b..#",
       "####A####",
       "#.a.....#",
       "#...S...#",
       "#########"] },
-  { name:"窄道", loop:12, vision:true, target:2, viewRange:3.6,
-    hint:"踏板在窄道中间。先绕到侧边，再横着走上踏板倒带，让分身的视野朝向侧墙，你才能从它身边挤过去。",
+  { name:"巡逻守卫", loop:12, vision:true, target:2, maxLoops:3, viewRange:3.6,
+    hint:"红色守卫在下面巡逻，被它看见一样崩塌。等它走远、背对你时再出安全区。踏板要横着走上去，让分身视野朝侧墙。",
+    guards:[{path:[[1.5,8.5],[7.5,8.5]],speed:1.5,range:3.1,half:34}],
     map:[
       "#########",
       "#...E...#",
@@ -270,27 +271,27 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"综合考验", loop:15, vision:true, target:3, viewRange:3.8, viewHalf:40, safeR:0.8,
-    hint:"两扇门、两个踏板，位置一左一右。规划好每个分身的站位朝向，别被任何一个看见。",
+  { name:"综合考验", loop:15, vision:true, target:3, maxLoops:3, viewRange:3.8, viewHalf:40, safeR:0.8,
+    hint:"两扇门一左一右，两块碎片◆在对角。循环刚好 3 轮，每一轮都要顺路捡一块。",
     map:[
       "##########",
       "#....E...#",
       "#####B####",
-      "#........#",
+      "#*.......#",
       "#.b......#",
       "####A#####",
       "#........#",
       "#......a.#",
-      "#........#",
+      "#.......*#",
       "#....S...#",
       "##########"] },
-  { name:"四门接力", loop:16, vision:true, target:5, viewRange:3.6, safeR:0.8,
-    hint:"四扇门、四个分身，踏板左右交错。每个分身的朝向都要背对你的路线，顺序错了就被看见。",
+  { name:"四门接力", loop:16, vision:true, target:5, maxLoops:5, viewRange:3.6, safeR:0.8,
+    hint:"四扇门、四个分身，循环一轮不多。顶层碎片◆别忘了捡。",
     map:[
       "###########",
       "#....E....#",
       "#####D#####",
-      "#...d.....#",
+      "#...d....*#",
       "#####C#####",
       "#.....c...#",
       "#####B#####",
@@ -299,49 +300,78 @@ const LEVELS = [
       "#.....a...#",
       "#....S....#",
       "###########"] },
-  { name:"三段时序", loop:13, vision:true, target:3, viewRange:3.7, viewHalf:38, safeR:0.8,
-    hint:"一轮里先踩 a 几秒再去踩 b，下一轮趁门 A 开着的窗口先过去。目标 3 个循环通关，慢慢留分身要 4 个。",
+  { name:"三段时序", loop:13, vision:true, target:3, maxLoops:3, viewRange:3.7, viewHalf:38, safeR:0.8,
+    hint:"只有 3 个循环：一轮里先踩 a 几秒再去踩 b，下一轮趁门 A 开着的窗口过去捡碎片◆、踩 c，第三轮冲出去。",
     map:[
       "###########",
       "#....E....#",
       "#####C#####",
       "#....c....#",
       "#####B#####",
-      "#.........#",
+      "#........*#",
       "#####A#####",
       "#.........#",
       "#.a.....b.#",
       "#....S....#",
       "###########"] },
-  { name:"交叉火力", loop:15, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
-    hint:"踏板都在大厅正中，分身的视野横扫整个房间。每一层都要从视野的反方向绕过去。",
+  { name:"双人踏板", loop:15, vision:true, target:4, maxLoops:4, viewRange:3.8, viewHalf:40, safeR:0.75,
+    hint:"门 B 要两个 b 踏板同时被踩才开。两块碎片◆在顶层两角。4 个循环，一轮不能错。",
     map:[
       "###########",
       "#....E....#",
-      "#####C#####",
-      "#..c......#",
       "#####B#####",
-      "#......b..#",
+      "#*.......*#",
+      "#.b.....b.#",
       "#####A#####",
       "#....a....#",
       "#.........#",
       "#....S....#",
       "###########"] },
-  { name:"最终考验", loop:16, vision:true, target:5, viewRange:4.0, viewHalf:42, safeR:0.65,
-    hint:"四扇门，踏板全在远端左右交错，视野又远又宽，安全区也变小了。规划好每个分身的路线和朝向。",
+  { name:"最终考验", loop:17, vision:true, target:6, maxLoops:6, viewRange:4.0, viewHalf:42, safeR:0.65,
+    hint:"门 D 要两个 d 同时踩。碎片◆在出生点两边。6 个循环，五个分身一个都不能放错，视野又远又宽。",
     map:[
       "###########",
       "#....E....#",
       "#####D#####",
-      "#.......d.#",
+      "#.d.....d.#",
       "#####C#####",
       "#.c.......#",
       "#####B#####",
       "#.......b.#",
       "#####A#####",
       "#.a.......#",
+      "#*...S...*#",
+      "###########"] },
+  { name:"双线同步", loop:15, vision:true, target:4, maxLoops:4, viewRange:3.8, viewHalf:40, safeR:0.75,
+    hint:"门 A 要两个 a 同时踩。守卫在中间层巡逻，最后一轮要掐着它的巡逻节奏穿过去。",
+    guards:[{path:[[1.5,6.5],[9.5,6.5]],speed:1.4,range:2.9,half:32}],
+    map:[
+      "###########",
+      "#....E....#",
+      "#####B#####",
+      "#....b....#",
+      "#####A#####",
+      "#.........#",
+      "#.a.....a.#",
       "#.........#",
       "#....S....#",
+      "###########"] },
+  { name:"终局", loop:18, vision:true, target:6, maxLoops:6, viewRange:4.0, viewHalf:42, safeR:0.65,
+    hint:"四扇门，门 D 双人踏板，两个守卫错相巡逻，两块碎片◆。6 个循环，全部规划好再开始。",
+    guards:[{path:[[1.5,3.5],[9.5,3.5]],speed:1.5,range:3.0,half:34},
+            {path:[[9.5,7.5],[1.5,7.5]],speed:1.4,range:2.9,half:32,offset:1.5}],
+    map:[
+      "###########",
+      "#....E....#",
+      "#####D#####",
+      "#.d.....d.#",
+      "#####C#####",
+      "#......c..#",
+      "#####B#####",
+      "#.b.......#",
+      "#####A#####",
+      "#....a....#",
+      "#*...S...*#",
       "###########"] },
 ];
 
@@ -353,14 +383,16 @@ const LEVEL_EN = [
   {name:"Seen by Yourself", hint:"Your past self has a vision cone (red), facing where it last looked. Step onto the pad from the right and face the wall before rewinding."},
   {name:"Behind the Wall", hint:"Walls block vision. Leave your past self facing right on the pad; the middle wall blocks its view while you slip around the right side."},
   {name:"Two Doors", hint:"Two doors, two pads. Leave one past self on pad a, another on pad b, then walk through on the third loop."},
-  {name:"Timed Door", hint:"Pro move: hold pad a for a few seconds, then move to pad b and rewind. Next loop, pass door A while it is open; door B opens right after. Two separate clones also work, just more loops."},
-  {name:"Clone Relay", hint:"Three doors in relay. Each past self owns one pad. Do not cross their vision while they are on their way."},
-  {name:"Narrow Path", hint:"The pad sits in a narrow corridor. Approach it sideways so your past self faces the side wall, then squeeze past it."},
-  {name:"Final Exam I", hint:"Two doors, pads on opposite sides. Plan each past self's position and facing. Do not let any of them see you."},
-  {name:"Four-Door Relay", hint:"Four doors, four past selves, pads alternating left and right. Every facing must point away from your route."},
-  {name:"Three-Stage Timing", hint:"Hold pad a for a few seconds, then move to pad b and rewind. Next loop, pass door A during its open window. Target: 3 loops."},
-  {name:"Crossfire", hint:"Pads sit in the middle of the hall and vision cones sweep the room. Circle around the opposite side of each cone."},
-  {name:"The Final Test", hint:"Four doors, pads at the far ends, the widest vision and the smallest safe zone. Plan every route and facing."},
+  {name:"Timed Door", hint:"Hold pad a for a few seconds, then move to pad b and rewind. Next loop pass door A while open, grab the shard ◆, door B opens right after. Exit stays locked until shards are collected."},
+  {name:"Clone Relay", hint:"Three doors in relay and exactly enough loops — waste none. Grab the shard ◆ on the top floor."},
+  {name:"Patrol Guard", hint:"The red guard patrols below; being seen collapses the loop. Leave the safe zone when it faces away. Step onto the pad sideways so your past self faces the side wall."},
+  {name:"Final Exam I", hint:"Two doors, two shards ◆ in opposite corners, exactly 3 loops. Collect one shard per loop on your way."},
+  {name:"Four-Door Relay", hint:"Four doors, four past selves, no spare loops. Do not forget the shard ◆ on top."},
+  {name:"Three-Stage Timing", hint:"Only 3 loops: hold a, then move to b and rewind. Next loop pass A in its window, grab the shard ◆, hold c. Third loop: run."},
+  {name:"Twin Pads", hint:"Door B needs both b pads held at once. Shards ◆ in the top corners. 4 loops, no mistakes."},
+  {name:"The Final Test", hint:"Door D needs both d pads at once. Shards ◆ flank the spawn. 6 loops, five past selves, none misplaced, widest vision yet."},
+  {name:"Twin Sync", hint:"Door A needs both a pads held at once. A guard patrols the middle floor; time your final crossing to its patrol."},
+  {name:"Endgame", hint:"Four doors, twin-pad door D, two guards on offset patrols, two shards ◆. 6 loops. Plan everything first."},
 ];
 let lang = "zh";
 try { lang = localStorage.getItem("loopcrew_lang") || "zh"; } catch(e) {}
@@ -369,14 +401,14 @@ const lvName = i=>EN()?LEVEL_EN[i].name:LEVELS[i].name;
 const lvHint = i=>EN()?LEVEL_EN[i].hint:LEVELS[i].hint;
 const T = {
   zh:{loop:"循环",clones:"分身",restart:"↺ 重开",start:"开始游戏",begin:"开始循环",
-    menuSub:"每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。",
+    menuSub:"每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环次数有限 · 碎片◆没捡齐出口不开 · 双踏板要同时踩 · 小心巡逻守卫",
     menuControls:"手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停",
     pauseTitle:"已暂停",pauseSub:"时间冻结，地图已遮挡。",resume:"继续",toMenu:"回到选关",
     winTitle:"🎉 通关！",next:"下一关",finalNext:"回到选关",menuBtn:"选关",
     paradoxBig:"时间崩塌",paradoxSmall:"过去的你看见了你，循环崩塌了…",
     rewind:"倒带",keysHint:"R 倒带 · Esc 暂停",safe:"安全区",exit:"出口"},
   en:{loop:"Loop",clones:"Clones",restart:"↺ Restart",start:"Play",begin:"Start Loop",
-    menuSub:"Every rewind leaves behind a past self.<br>Let your past hold the switches and open the doors — but never let it see you.",
+    menuSub:"Every rewind leaves behind a past self.<br>Let your past hold the switches and open the doors — but never let it see you.<br>Limited loops · collect every shard ◆ · twin pads need both held · dodge the guards",
     menuControls:"Touch: D-pad to move · REWIND ends the loop early<br>Keyboard: WASD / arrows · R rewind · Esc pause",
     pauseTitle:"Paused",pauseSub:"Time frozen. Map hidden.",resume:"Resume",toMenu:"Level Select",
     winTitle:"🎉 Level Clear!",next:"Next",finalNext:"Level Select",menuBtn:"Levels",
@@ -440,6 +472,7 @@ let totalTime = 0;          // 有效操作总时长（不含暂停/观察）
 let paradoxTimer = 0;
 let rewindFx = 0;
 let doorState = {};         // id -> bool
+let shardsGot = new Set();  // 已收集的时间碎片下标（跨循环保留，崩塌重置）
 let progress = 0;           // 已解锁到第几关（下标）
 let best = {};              // 关卡下标 -> {loops, paradox, time}
 try {
@@ -449,11 +482,12 @@ try {
 
 function parseLevel(def){
   const rows = def.map, cols = rows[0].length;
-  const L = {def, cols, rows:rows.length, walls:new Set(), pads:[], doors:[], spawn:null, exit:null};
+  const L = {def, cols, rows:rows.length, walls:new Set(), pads:[], doors:[], shards:[], spawn:null, exit:null};
   rows.forEach((row,y)=>{ [...row].forEach((ch,x)=>{
     if (ch==="#") L.walls.add(x+","+y);
     else if (ch==="S") L.spawn = {x:x+0.5, y:y+0.5};
     else if (ch==="E") L.exit = {x:x+0.5, y:y+0.5};
+    else if (ch==="*") L.shards.push({x:x+0.5, y:y+0.5});
     else if (ch>="a"&&ch<="d") L.pads.push({x:x+0.5, y:y+0.5, id:ch.toUpperCase()});
     else if (ch>="A"&&ch<="D") L.doors.push({tx:x, ty:y, x:x+0.5, y:y+0.5, id:ch});
   });});
@@ -492,7 +526,8 @@ function circleHitsSolid(x, y){
 function updateDoors(){
   const actors = [player, ...clones.map(r=>clonePosAt(r,loopT))];
   for (const d of level.doors){
-    doorState[d.id] = level.pads.some(p=>p.id===d.id &&
+    const ps = level.pads.filter(p=>p.id===d.id);
+    doorState[d.id] = ps.length>0 && ps.every(p=>
       actors.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<PAD_R));
   }
 }
@@ -515,6 +550,29 @@ function angleDiff(a,b){
   return Math.abs(d);
 }
 
+function guardPosAt(g,t){
+  const path=g.path;
+  let total=0; const segs=[];
+  for (let i=0;i<path.length-1;i++){
+    const dx=path[i+1][0]-path[i][0], dy=path[i+1][1]-path[i][1];
+    const len=Math.hypot(dx,dy); segs.push({x:path[i][0],y:path[i][1],dx,dy,len}); total+=len;
+  }
+  let d=((t+(g.offset||0))*(g.speed||1.3))%(2*total);
+  let flip=1;
+  if (d>total){ d=2*total-d; flip=-1; }
+  for (const sg of segs){
+    if (d<=sg.len){
+      const f=sg.len?d/sg.len:0;
+      return {x:sg.x+sg.dx*f, y:sg.y+sg.dy*f,
+        angle:Math.atan2(sg.dy*flip,sg.dx*flip), range:g.range||3.2, half:(g.half||34)*Math.PI/180};
+    }
+    d-=sg.len;
+  }
+  const last=path[path.length-1];
+  return {x:last[0],y:last[1],angle:0,range:g.range||3.2,half:(g.half||34)*Math.PI/180};
+}
+function guardsNow(){ return (level.def.guards||[]).map(g=>guardPosAt(g,loopT)); }
+
 function checkParadox(){
   if (!level.def.vision || loopT<0.5) return false;
   if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < safeR()) return false;
@@ -525,6 +583,12 @@ function checkParadox(){
     if (angleDiff(Math.atan2(dy,dx), c.angle) > viewHalf()) continue;
     if (losClear(c.x,c.y,player.x,player.y)) return true;
   }
+  for (const g of guardsNow()){
+    const dx=player.x-g.x, dy=player.y-g.y, dist=Math.hypot(dx,dy);
+    if (dist>g.range || dist<0.5) continue;
+    if (angleDiff(Math.atan2(dy,dx), g.angle) > g.half) continue;
+    if (losClear(g.x,g.y,player.x,player.y)) return true;
+  }
   return false;
 }
 
@@ -532,7 +596,7 @@ function checkParadox(){
 function loadLevel(idx){
   levelIdx = idx;
   level = parseLevel(LEVELS[idx]);
-  clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0;
+  clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0; shardsGot = new Set();
   resetLoop();
   screen = "observe";
   $("observe-name").textContent = (EN()?"Level ":"第")+(idx+1)+(EN()?" · ":"关 · ")+lvName(idx)+"　🎯"+(EN()?"Target ":"目标 ")+LEVELS[idx].target+(EN()?" loops":" 循环");
@@ -556,6 +620,11 @@ function startLoop(){
 
 function doRewind(){
   if (screen!=="playing") return;
+  if (level.def.maxLoops && loopCount>=level.def.maxLoops){
+    doParadox(EN()?"LOOP LIMIT":"循环耗尽",
+      EN()?"Out of loops. Time collapses and resets.":"循环次数用完了，时间崩塌重置。");
+    return;
+  }
   clones.push(recording);
   loopCount++;
   resetLoop();
@@ -567,7 +636,9 @@ function doRewind(){
   syncUI();
 }
 
-function doParadox(){
+function doParadox(big,small){
+  $("paradox-big").textContent = big || T[lang].paradoxBig;
+  $("paradox-small").textContent = small || T[lang].paradoxSmall;
   screen = "paradox";
   paradoxTimer = 0.9;
   paradoxCount++;
@@ -579,7 +650,7 @@ function doParadox(){
 }
 
 function finishParadox(){
-  clones = []; loopCount = 1;
+  clones = []; loopCount = 1; shardsGot = new Set();
   resetLoop();
   screen = "observe";
   syncUI();
@@ -618,7 +689,7 @@ function doWin(){
 
 function restartLevel(){
   if (!level) return;
-  clones = []; loopCount = 1;
+  clones = []; loopCount = 1; shardsGot = new Set();
   resetLoop();
   screen = "observe";
   syncUI();
@@ -764,7 +835,15 @@ function step(){
   recording.push({x:player.x, y:player.y, angle:player.angle});
   updateDoors();
 
-  if (Math.hypot(player.x-level.exit.x, player.y-level.exit.y) < 0.42){ doWin(); return; }
+  level.shards.forEach((sh,i)=>{
+    if (!shardsGot.has(i) && Math.hypot(player.x-sh.x,player.y-sh.y)<0.45){
+      shardsGot.add(i);
+      spawnParticles(sh.x,sh.y,"#ffd84d",18,2.2,0.7,0.05,0);
+      tone(880,1320,0.18,"sine",0.10);
+    }
+  });
+  if (shardsGot.size>=level.shards.length &&
+      Math.hypot(player.x-level.exit.x, player.y-level.exit.y) < 0.42){ doWin(); return; }
   if (checkParadox()){ doParadox(); return; }
   if (loopT >= level.def.loop) doRewind();
 }
@@ -801,15 +880,15 @@ function resize(){
 }
 addEventListener("resize", resize);
 
-function rayDist(x,y,angle){
+function rayDist(x,y,angle,maxD){
   const stepLen = 0.03;
   let d = 0;
-  while (d<viewRange()){
+  while (d<(maxD||viewRange())){
     d += stepLen;
     const px=x+Math.cos(angle)*d, py=y+Math.sin(angle)*d;
     if (isSolidTile(Math.floor(px),Math.floor(py))) return d-stepLen;
   }
-  return viewRange();
+  return maxD||viewRange();
 }
 
 // 极简小人：圆头 + 线条身体，本体白色青点缀，分身紫色半透明
@@ -827,8 +906,8 @@ function drawActor(x,y,angle,tile,ox,oy,opt){
   ctx.scale(tile,tile);
   if (Math.cos(angle)<0) ctx.scale(-1,1);       // 朝左翻面
   ctx.rotate(Math.sin(angle)*0.10);             // 上下移动时微微倾斜
-  const ink = opt.clone ? "rgba(190,165,255,.92)" : "#f2fffb";
-  const accent = opt.clone ? "rgba(150,120,250,.95)" : "#2fd8c0";
+  const ink = opt.ink || (opt.clone ? "rgba(190,165,255,.92)" : "#f2fffb");
+  const accent = opt.accent || (opt.clone ? "rgba(150,120,250,.95)" : "#2fd8c0");
   ctx.lineCap="round"; ctx.lineJoin="round";
   // 腿
   ctx.strokeStyle=ink; ctx.lineWidth=0.085;
@@ -846,7 +925,7 @@ function drawActor(x,y,angle,tile,ox,oy,opt){
   ctx.stroke();
   // 头
   ctx.beginPath(); ctx.arc(0,-0.30,0.155,0,2*Math.PI);
-  ctx.fillStyle=opt.clone?"rgba(150,120,250,.35)":"rgba(47,216,192,.18)"; ctx.fill();
+  ctx.fillStyle=opt.headFill || (opt.clone?"rgba(150,120,250,.35)":"rgba(47,216,192,.18)"); ctx.fill();
   ctx.lineWidth=0.07; ctx.strokeStyle=ink; ctx.stroke();
   // 眼睛（看向朝向）
   const ex=Math.abs(Math.cos(angle))*0.055, ey=Math.sin(angle)*0.045;
@@ -933,8 +1012,10 @@ function render(){
     ctx.strokeStyle=i?"rgba(55,224,140,.55)":"#5affaf";
     ctx.lineWidth=Math.max(2,tile*0.05); ctx.stroke();
   }
-  ctx.fillStyle="#c9ffe2"; ctx.font="700 "+Math.max(11,tile*0.28)+"px sans-serif";
-  ctx.textBaseline="middle"; ctx.fillText(T[lang].exit,ex,ey);
+  const locked = shardsGot.size<level.shards.length;
+  ctx.fillStyle=locked?"#ffb0b0":"#c9ffe2"; ctx.font="700 "+Math.max(11,tile*0.28)+"px sans-serif";
+  ctx.textBaseline="middle";
+  ctx.fillText(locked ? "🔒"+(level.shards.length-shardsGot.size) : T[lang].exit,ex,ey);
   if (screen==="playing" && Math.random()<0.25)
     spawnParticles(level.exit.x+(Math.random()-0.5)*0.5,level.exit.y+(Math.random()-0.5)*0.5,"#5affaf",1,0.5,0.9,0.04,-0.6);
 
@@ -1032,6 +1113,37 @@ function render(){
     });
   }
 
+  // 时间碎片
+  level.shards.forEach((sh,i)=>{
+    if (shardsGot.has(i)) return;
+    const sx=X(sh.x), sy=Y(sh.y)+Math.sin(now*3+i*2)*tile*0.05, r=tile*0.20;
+    ctx.save(); ctx.translate(sx,sy); ctx.rotate(now*1.8+i);
+    ctx.beginPath();
+    ctx.moveTo(0,-r); ctx.lineTo(r*0.7,0); ctx.lineTo(0,r); ctx.lineTo(-r*0.7,0); ctx.closePath();
+    ctx.fillStyle="#ffd84d"; ctx.fill();
+    ctx.lineWidth=2; ctx.strokeStyle="#fff3c4"; ctx.stroke();
+    ctx.restore();
+    ctx.beginPath(); ctx.arc(sx,sy,r*1.7,0,2*Math.PI);
+    ctx.fillStyle="rgba(255,216,77,.14)"; ctx.fill();
+  });
+
+  // 巡逻守卫（红色视野 + 红色小人）
+  for (const g of guardsNow()){
+    const grad=ctx.createRadialGradient(X(g.x),Y(g.y),tile*0.4,X(g.x),Y(g.y),g.range*tile);
+    grad.addColorStop(0,"rgba(255,40,40,.40)"); grad.addColorStop(1,"rgba(255,40,40,.04)");
+    ctx.beginPath();
+    const rays=26, inner=0.5;
+    for (let i=0;i<=rays;i++){
+      const a=g.angle-g.half+(2*g.half)*i/rays;
+      const d=Math.max(inner,rayDist(g.x,g.y,a,g.range));
+      const px=X(g.x+Math.cos(a)*d), py=Y(g.y+Math.sin(a)*d);
+      if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
+    }
+    ctx.arc(X(g.x),Y(g.y),inner*tile,g.angle+g.half,g.angle-g.half,true);
+    ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
+    ctx.strokeStyle="rgba(255,80,80,.55)"; ctx.lineWidth=1.5; ctx.stroke();
+  }
+
   // 移动轨迹
   function trail(rec,upto,color){
     const start=Math.max(0,upto-26);
@@ -1055,6 +1167,9 @@ function render(){
       {clone:true,label:String(i+1),phase:i*1.7,warn:!!warnFlags[i],
        moving:Math.hypot(c.x-prev.x,c.y-prev.y)>0.01});
   });
+  for (const g of guardsNow())
+    drawActor(g.x,g.y,g.angle,tile,ox,oy,
+      {clone:false,phase:3.1,moving:true,ink:"#ffd9d9",accent:"#ff4040",headFill:"rgba(255,64,64,.30)"});
   const pv=inputVector();
   drawActor(player.x,player.y,player.angle,tile,ox,oy,
     {clone:false,phase:0,moving:screen==="playing"&&(pv.x||pv.y)});
@@ -1089,8 +1204,8 @@ function render(){
 function updateHUD(){
   if (!level) return;
   const remain = Math.max(0, level.def.loop-loopT);
-  $("hud-loop").textContent = loopCount;
-  $("hud-clones").textContent = clones.length;
+  $("hud-loop").textContent = level.def.maxLoops ? loopCount+"/"+level.def.maxLoops : loopCount;
+  $("hud-clones").textContent = clones.length + (level.shards.length ? "　◆"+shardsGot.size+"/"+level.shards.length : "");
   $("hud-time").textContent = remain.toFixed(1);
   const bar = $("timebar");
   bar.style.width = (remain/level.def.loop*100)+"%";
@@ -1125,7 +1240,7 @@ requestAnimationFrame(frame);
 window.__lc = {
   get screen(){return screen;}, get levelIdx(){return levelIdx;},
   get clones(){return clones.length;}, get loopCount(){return loopCount;},
-  get player(){return player;}, LEVELS
+  get player(){return player;}, get clonePos(){return clones.map(r=>clonePosAt(r,loopT));}, get loopT(){return loopT;}, LEVELS
 };
 </script>
 </body>
