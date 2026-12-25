@@ -9,7 +9,7 @@
   html,body { height:100%; }
   body {
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
-    background:#0b0e1a; color:#e8ecf8; overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 0%,#16204a 0%,#0b0e1a 55%,#070a16 100%); color:#e8ecf8; overflow:hidden;
     display:flex; justify-content:center;
   }
   #app { width:100%; max-width:540px; height:100dvh; display:flex; flex-direction:column; }
@@ -28,27 +28,29 @@
   .iconbtn:active { background:#27325e; }
   #timebar-wrap { height:6px; margin:2px 12px 0; background:#1a2140; border-radius:3px; overflow:hidden; }
   #timebar { height:100%; width:100%; background:linear-gradient(90deg,#37e0c8,#4da3ff); border-radius:3px; }
-  #timebar.low { background:linear-gradient(90deg,#ff5d5d,#ffb84d); }
+  #timebar.low { background:linear-gradient(90deg,#ff5d5d,#ffb84d); animation:pulse .5s infinite alternate; }
+  @keyframes pulse { from{filter:brightness(.85)} to{filter:brightness(1.35)} }
   #hint { padding:6px 12px 2px; font-size:13px; color:#aebadd; min-height:22px; line-height:1.35; }
   #stage { position:relative; flex:1; min-height:0; margin:4px 8px; }
-  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:12px; background:#11162b; }
+  canvas { position:absolute; inset:0; width:100%; height:100%; display:block; border-radius:12px; background:#11162b; box-shadow:0 10px 40px rgba(0,0,0,.55), inset 0 0 0 1px #26315e; }
   .overlay {
     position:absolute; inset:0; display:none; flex-direction:column; align-items:center; justify-content:center;
     gap:14px; padding:20px; text-align:center; border-radius:12px; z-index:5;
   }
   .overlay.show { display:flex; }
   #menu { background:rgba(9,12,26,.94); }
-  #menu h1 { font-size:34px; letter-spacing:2px; }
+  #menu h1 { font-size:38px; letter-spacing:2px; background:linear-gradient(90deg,#7df0dd,#4da3ff,#c77dff); -webkit-background-clip:text; background-clip:text; color:transparent; filter:drop-shadow(0 4px 18px rgba(77,163,255,.35)); }
   #menu h1 span { color:#37e0c8; }
   #menu .sub { color:#9fb0d8; font-size:14px; line-height:1.6; max-width:340px; }
-  #level-grid { display:grid; grid-template-columns:repeat(4,64px); gap:10px; }
+  #level-grid { display:grid; grid-template-columns:repeat(4,60px); gap:10px; }
   .lvbtn {
-    height:64px; border-radius:12px; border:1px solid #2c3866; background:#161e3d; color:#fff;
+    height:56px; border-radius:12px; border:1px solid #2c3866; background:#161e3d; color:#fff;
     font-size:20px; font-weight:700; cursor:pointer; position:relative;
   }
   .lvbtn small { display:block; font-size:10px; font-weight:400; color:#8fa1cc; margin-top:2px; }
   .lvbtn.locked { opacity:.35; }
-  .lvbtn.done { border-color:#37e0c8; }
+  .lvbtn.done { border-color:#37e0c8; box-shadow:0 0 12px rgba(55,224,200,.25); }
+  .lvbtn .star { color:#ffd84d; font-size:11px; }
   .bigbtn {
     background:linear-gradient(135deg,#37e0c8,#4da3ff); color:#06202b; border:none; border-radius:14px;
     padding:14px 42px; font-size:19px; font-weight:800; cursor:pointer; letter-spacing:2px;
@@ -111,10 +113,11 @@
   <div id="hud">
     <div class="title">Loop Crew</div>
     <div class="stat" id="hud-level">第1关</div>
-    <div class="stat">循环 <b id="hud-loop">1</b></div>
-    <div class="stat">分身 <b id="hud-clones">0</b></div>
+    <div class="stat"><span id="hud-loop-label">循环</span> <b id="hud-loop">1</b></div>
+    <div class="stat"><span id="hud-clones-label">分身</span> <b id="hud-clones">0</b></div>
     <div class="stat">⏱ <b id="hud-time">15.0</b></div>
     <div class="spacer"></div>
+    <button class="iconbtn" id="btn-lang" title="Language">EN</button>
     <button class="iconbtn" id="btn-restart" title="重开本关">↺ 重开</button>
     <button class="iconbtn" id="btn-pause" title="暂停">⏸</button>
     <button class="iconbtn" id="btn-menu" title="选关">☰</button>
@@ -125,10 +128,10 @@
     <canvas id="game"></canvas>
     <div class="overlay show" id="menu">
       <h1>Loop <span>Crew</span></h1>
-      <div class="sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。</div>
+      <div class="sub" id="menu-sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。</div>
       <div id="level-grid"></div>
       <button class="bigbtn" id="btn-start">开始游戏</button>
-      <div class="sub" style="font-size:12px">手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停</div>
+      <div class="sub" id="menu-controls" style="font-size:12px">手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停</div>
     </div>
     <div class="overlay" id="observe">
       <div class="panel">
@@ -138,13 +141,13 @@
       </div>
     </div>
     <div class="overlay" id="pause">
-      <h2>已暂停</h2>
-      <div class="sub" style="color:#9fb0d8">时间冻结，地图已遮挡。</div>
+      <h2 id="pause-title">已暂停</h2>
+      <div class="sub" id="pause-sub" style="color:#9fb0d8">时间冻结，地图已遮挡。</div>
       <button class="bigbtn" id="btn-resume">继续</button>
       <button class="ghostbtn" id="btn-pause-menu">回到选关</button>
     </div>
     <div class="overlay" id="win">
-      <h2>🎉 通关！</h2>
+      <h2 id="win-title">🎉 通关！</h2>
       <div class="stats" id="win-stats"></div>
       <div class="row">
         <button class="ghostbtn" id="btn-win-menu">选关</button>
@@ -152,8 +155,8 @@
       </div>
     </div>
     <div id="paradox-flash">
-      <div class="big">时间悖论</div>
-      <div class="small">过去的你看见了你，循环崩塌了…</div>
+      <div class="big" id="paradox-big">时间悖论</div>
+      <div class="small" id="paradox-small">过去的你看见了你，循环崩塌了…</div>
     </div>
   </div>
   <div id="controls">
@@ -164,8 +167,8 @@
       <button class="dbtn" id="btn-down" data-dir="down">▼</button>
     </div>
     <div id="side-btns">
-      <button id="btn-rewind">倒带<small>REWIND</small></button>
-      <div class="keys-hint">R 倒带 · Esc 暂停</div>
+      <button id="btn-rewind"><span id="rewind-label">倒带</span><small>REWIND</small></button>
+      <div class="keys-hint" id="keys-hint">R 倒带 · Esc 暂停</div>
     </div>
   </div>
 </div>
@@ -174,7 +177,7 @@
 // ============ 关卡数据 ============
 // # 墙  S 出生点  E 出口  a/b/c 踏板  A/B/C 对应门
 const LEVELS = [
-  { name:"初次倒带", loop:15, vision:false,
+  { name:"初次倒带", loop:15, vision:false, target:2,
     hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。",
     map:[
       "#########",
@@ -188,7 +191,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"看见自己", loop:15, vision:true,
+  { name:"看见自己", loop:14, vision:true, target:2,
     hint:"分身有视野（红色扇形），朝向它最后面对的方向。从右边走上踏板、面朝墙站住倒带，视野就对着墙。",
     map:[
       "#########",
@@ -200,7 +203,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"墙后安全", loop:15, vision:true,
+  { name:"墙后安全", loop:14, vision:true, target:2,
     hint:"墙能挡住视线。让分身面朝右踩住踏板，它的视野会被中间的墙挡住，你从右边绕过去。",
     map:[
       "#########",
@@ -214,7 +217,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"双门双踏板", loop:15, vision:true,
+  { name:"双门双踏板", loop:13, vision:true, target:3,
     hint:"两扇门、两个踏板。先留一个分身踩 a，再留一个分身踩 b，第三轮一口气通过。",
     map:[
       "#########",
@@ -228,7 +231,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"限时开门", loop:15, vision:true,
+  { name:"限时开门", loop:13, vision:true, target:2,
     hint:"高手解法：一轮里先踩 a 几秒，再走去踩 b 倒带。下一轮趁门 A 开着先过去，门 B 随后打开。分两次留分身也能过，就是循环多。",
     map:[
       "#########",
@@ -241,7 +244,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"分身接力", loop:15, vision:true,
+  { name:"分身接力", loop:14, vision:true, target:4, viewRange:3.6,
     hint:"三扇门接力。每个分身负责一个踏板，注意别在他们赶路时撞进视野。",
     map:[
       "#########",
@@ -254,7 +257,7 @@ const LEVELS = [
       "#.a.....#",
       "#...S...#",
       "#########"] },
-  { name:"窄道", loop:15, vision:true,
+  { name:"窄道", loop:12, vision:true, target:2, viewRange:3.6,
     hint:"踏板在窄道中间。先绕到侧边，再横着走上踏板倒带，让分身的视野朝向侧墙，你才能从它身边挤过去。",
     map:[
       "#########",
@@ -267,7 +270,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"综合考验", loop:18, vision:true,
+  { name:"综合考验", loop:15, vision:true, target:3, viewRange:3.8, viewHalf:40, safeR:0.8,
     hint:"两扇门、两个踏板，位置一左一右。规划好每个分身的站位朝向，别被任何一个看见。",
     map:[
       "##########",
@@ -281,7 +284,134 @@ const LEVELS = [
       "#........#",
       "#....S...#",
       "##########"] },
+  { name:"四门接力", loop:16, vision:true, target:5, viewRange:3.6, safeR:0.8,
+    hint:"四扇门、四个分身，踏板左右交错。每个分身的朝向都要背对你的路线，顺序错了就被看见。",
+    map:[
+      "###########",
+      "#....E....#",
+      "#####D#####",
+      "#...d.....#",
+      "#####C#####",
+      "#.....c...#",
+      "#####B#####",
+      "#...b.....#",
+      "#####A#####",
+      "#.....a...#",
+      "#....S....#",
+      "###########"] },
+  { name:"三段时序", loop:13, vision:true, target:3, viewRange:3.7, viewHalf:38, safeR:0.8,
+    hint:"一轮里先踩 a 几秒再去踩 b，下一轮趁门 A 开着的窗口先过去。目标 3 个循环通关，慢慢留分身要 4 个。",
+    map:[
+      "###########",
+      "#....E....#",
+      "#####C#####",
+      "#....c....#",
+      "#####B#####",
+      "#.........#",
+      "#####A#####",
+      "#.........#",
+      "#.a.....b.#",
+      "#....S....#",
+      "###########"] },
+  { name:"交叉火力", loop:15, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
+    hint:"踏板都在大厅正中，分身的视野横扫整个房间。每一层都要从视野的反方向绕过去。",
+    map:[
+      "###########",
+      "#....E....#",
+      "#####C#####",
+      "#..c......#",
+      "#####B#####",
+      "#......b..#",
+      "#####A#####",
+      "#....a....#",
+      "#.........#",
+      "#....S....#",
+      "###########"] },
+  { name:"最终考验", loop:16, vision:true, target:5, viewRange:4.0, viewHalf:42, safeR:0.65,
+    hint:"四扇门，踏板全在远端左右交错，视野又远又宽，安全区也变小了。规划好每个分身的路线和朝向。",
+    map:[
+      "###########",
+      "#....E....#",
+      "#####D#####",
+      "#.......d.#",
+      "#####C#####",
+      "#.c.......#",
+      "#####B#####",
+      "#.......b.#",
+      "#####A#####",
+      "#.a.......#",
+      "#.........#",
+      "#....S....#",
+      "###########"] },
 ];
+
+
+
+// ============ 中英文 ============
+const LEVEL_EN = [
+  {name:"First Rewind", hint:"Stand on the pad and press REWIND. Next loop, your past self will hold it down and open the door for you."},
+  {name:"Seen by Yourself", hint:"Your past self has a vision cone (red), facing where it last looked. Step onto the pad from the right and face the wall before rewinding."},
+  {name:"Behind the Wall", hint:"Walls block vision. Leave your past self facing right on the pad; the middle wall blocks its view while you slip around the right side."},
+  {name:"Two Doors", hint:"Two doors, two pads. Leave one past self on pad a, another on pad b, then walk through on the third loop."},
+  {name:"Timed Door", hint:"Pro move: hold pad a for a few seconds, then move to pad b and rewind. Next loop, pass door A while it is open; door B opens right after. Two separate clones also work, just more loops."},
+  {name:"Clone Relay", hint:"Three doors in relay. Each past self owns one pad. Do not cross their vision while they are on their way."},
+  {name:"Narrow Path", hint:"The pad sits in a narrow corridor. Approach it sideways so your past self faces the side wall, then squeeze past it."},
+  {name:"Final Exam I", hint:"Two doors, pads on opposite sides. Plan each past self's position and facing. Do not let any of them see you."},
+  {name:"Four-Door Relay", hint:"Four doors, four past selves, pads alternating left and right. Every facing must point away from your route."},
+  {name:"Three-Stage Timing", hint:"Hold pad a for a few seconds, then move to pad b and rewind. Next loop, pass door A during its open window. Target: 3 loops."},
+  {name:"Crossfire", hint:"Pads sit in the middle of the hall and vision cones sweep the room. Circle around the opposite side of each cone."},
+  {name:"The Final Test", hint:"Four doors, pads at the far ends, the widest vision and the smallest safe zone. Plan every route and facing."},
+];
+let lang = "zh";
+try { lang = localStorage.getItem("loopcrew_lang") || "zh"; } catch(e) {}
+const EN = ()=>lang==="en";
+const lvName = i=>EN()?LEVEL_EN[i].name:LEVELS[i].name;
+const lvHint = i=>EN()?LEVEL_EN[i].hint:LEVELS[i].hint;
+const T = {
+  zh:{loop:"循环",clones:"分身",restart:"↺ 重开",start:"开始游戏",begin:"开始循环",
+    menuSub:"每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。",
+    menuControls:"手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停",
+    pauseTitle:"已暂停",pauseSub:"时间冻结，地图已遮挡。",resume:"继续",toMenu:"回到选关",
+    winTitle:"🎉 通关！",next:"下一关",finalNext:"回到选关",menuBtn:"选关",
+    paradoxBig:"时间悖论",paradoxSmall:"过去的你看见了你，循环崩塌了…",
+    rewind:"倒带",keysHint:"R 倒带 · Esc 暂停",safe:"安全区",exit:"出口"},
+  en:{loop:"Loop",clones:"Clones",restart:"↺ Restart",start:"Play",begin:"Start Loop",
+    menuSub:"Every rewind leaves behind a past self.<br>Let your past hold the switches and open the doors — but never let it see you.",
+    menuControls:"Touch: D-pad to move · REWIND ends the loop early<br>Keyboard: WASD / arrows · R rewind · Esc pause",
+    pauseTitle:"Paused",pauseSub:"Time frozen. Map hidden.",resume:"Resume",toMenu:"Level Select",
+    winTitle:"🎉 Level Clear!",next:"Next",finalNext:"Level Select",menuBtn:"Levels",
+    paradoxBig:"TIME PARADOX",paradoxSmall:"Your past self saw you. The loop collapses…",
+    rewind:"REWIND",keysHint:"R rewind · Esc pause",safe:"SAFE",exit:"EXIT"},
+};
+function applyLang(){
+  const t=T[lang];
+  $("hud-loop-label").textContent=t.loop;
+  $("hud-clones-label").textContent=t.clones;
+  $("btn-restart").textContent=t.restart;
+  $("btn-start").textContent=t.start;
+  $("btn-begin").textContent=t.begin;
+  $("menu-sub").innerHTML=t.menuSub;
+  $("menu-controls").innerHTML=t.menuControls;
+  $("pause-title").textContent=t.pauseTitle;
+  $("pause-sub").textContent=t.pauseSub;
+  $("btn-resume").textContent=t.resume;
+  $("btn-pause-menu").textContent=t.toMenu;
+  $("win-title").textContent=t.winTitle;
+  $("btn-win-menu").textContent=t.menuBtn;
+  $("paradox-big").textContent=t.paradoxBig;
+  $("paradox-small").textContent=t.paradoxSmall;
+  $("rewind-label").textContent=t.rewind;
+  $("keys-hint").textContent=t.keysHint;
+  $("btn-lang").textContent=EN()?"中文":"EN";
+  document.title=EN()?"Loop Crew | Past Selves":"Loop Crew｜过去的自己";
+  if (level){
+    $("observe-name").textContent=(EN()?"Level ":"第")+(levelIdx+1)+(EN()?" · ":"关 · ")+lvName(levelIdx)+"　🎯"+(EN()?"Target ":"目标 ")+level.def.target+(EN()?" loops":" 循环");
+    $("observe-hint").textContent=lvHint(levelIdx);
+    $("hint").textContent=lvHint(levelIdx);
+  }
+  buildLevelGrid();
+  syncUI();
+}
 
 const DT = 1/60;            // 固定逻辑步长，保证分身重演一致
 const SPEED = 3.4;          // 格/秒
@@ -290,7 +420,7 @@ const VIEW_RANGE = 3.4;     // 分身视野距离（格）
 const VIEW_HALF = 36*Math.PI/180; // 视野半角
 const SAFE_R = 0.95;        // 出生点安全区半径
 const PAD_R = 0.42;         // 踏板判定半径
-const DOOR_COLORS = {A:"#ffb84d", B:"#4da3ff", C:"#c77dff"};
+const DOOR_COLORS = {A:"#ffb84d", B:"#4da3ff", C:"#c77dff", D:"#ff5d8f"};
 
 const canvas = document.getElementById("game");
 const ctx = canvas.getContext("2d");
@@ -324,12 +454,15 @@ function parseLevel(def){
     if (ch==="#") L.walls.add(x+","+y);
     else if (ch==="S") L.spawn = {x:x+0.5, y:y+0.5};
     else if (ch==="E") L.exit = {x:x+0.5, y:y+0.5};
-    else if (ch>="a"&&ch<="c") L.pads.push({x:x+0.5, y:y+0.5, id:ch.toUpperCase()});
-    else if (ch>="A"&&ch<="C") L.doors.push({tx:x, ty:y, x:x+0.5, y:y+0.5, id:ch});
+    else if (ch>="a"&&ch<="d") L.pads.push({x:x+0.5, y:y+0.5, id:ch.toUpperCase()});
+    else if (ch>="A"&&ch<="D") L.doors.push({tx:x, ty:y, x:x+0.5, y:y+0.5, id:ch});
   });});
   return L;
 }
 
+function viewRange(){ return level.def.viewRange||VIEW_RANGE; }
+function viewHalf(){ return (level.def.viewHalf||36)*Math.PI/180; }
+function safeR(){ return level.def.safeR||SAFE_R; }
 function clonePosAt(rec, t){
   const i = Math.min(rec.length-1, Math.floor(t/DT));
   return rec[Math.max(0,i)];
@@ -384,12 +517,12 @@ function angleDiff(a,b){
 
 function checkParadox(){
   if (!level.def.vision || loopT<0.5) return false;
-  if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < SAFE_R) return false;
+  if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < safeR()) return false;
   for (const rec of clones){
     const c = clonePosAt(rec, loopT);
     const dx=player.x-c.x, dy=player.y-c.y, dist=Math.hypot(dx,dy);
-    if (dist>VIEW_RANGE || dist<0.5) continue; // 分身身体周围是盲区，可贴身挤过去
-    if (angleDiff(Math.atan2(dy,dx), c.angle) > VIEW_HALF) continue;
+    if (dist>viewRange() || dist<0.5) continue; // 分身身体周围是盲区，可贴身挤过去
+    if (angleDiff(Math.atan2(dy,dx), c.angle) > viewHalf()) continue;
     if (losClear(c.x,c.y,player.x,player.y)) return true;
   }
   return false;
@@ -402,9 +535,9 @@ function loadLevel(idx){
   clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0;
   resetLoop();
   screen = "observe";
-  $("observe-name").textContent = "第"+(idx+1)+"关 · "+LEVELS[idx].name;
-  $("observe-hint").textContent = LEVELS[idx].hint;
-  $("hint").textContent = LEVELS[idx].hint;
+  $("observe-name").textContent = (EN()?"Level ":"第")+(idx+1)+(EN()?" · ":"关 · ")+lvName(idx)+"　🎯"+(EN()?"Target ":"目标 ")+LEVELS[idx].target+(EN()?" loops":" 循环");
+  $("observe-hint").textContent = lvHint(idx);
+  $("hint").textContent = lvHint(idx);
   syncUI();
 }
 
@@ -427,6 +560,9 @@ function doRewind(){
   loopCount++;
   resetLoop();
   rewindFx = 0.35;
+  fxRings.push({x:level.spawn.x,y:level.spawn.y,t:0,color:"#4da3ff"});
+  spawnParticles(level.spawn.x,level.spawn.y,"#7df0dd",26,2.6,0.7,0.05,0);
+  if (navigator.vibrate) navigator.vibrate(18);
   sfx("rewind");
   syncUI();
 }
@@ -435,6 +571,9 @@ function doParadox(){
   screen = "paradox";
   paradoxTimer = 0.9;
   paradoxCount++;
+  shakeT = 0.55;
+  spawnParticles(player.x,player.y,"#ff5d5d",34,3.2,0.8,0.06,0);
+  if (navigator.vibrate) navigator.vibrate([60,40,90]);
   sfx("paradox");
   syncUI();
 }
@@ -448,6 +587,11 @@ function finishParadox(){
 
 function doWin(){
   screen = "win";
+  spawnParticles(level.exit.x,level.exit.y,"#5affaf",40,3.4,1.1,0.06,3.2);
+  spawnParticles(level.exit.x,level.exit.y,"#ffd84d",30,2.8,1.2,0.05,3.2);
+  spawnParticles(level.exit.x,level.exit.y,"#c77dff",24,2.4,1.2,0.05,3.2);
+  fxRings.push({x:level.exit.x,y:level.exit.y,t:0,color:"#5affaf"});
+  if (navigator.vibrate) navigator.vibrate([30,50,30]);
   sfx("win");
   const rec = {loops:loopCount, paradox:paradoxCount, time:Math.round(totalTime*10)/10};
   const old = best[levelIdx];
@@ -460,10 +604,14 @@ function doWin(){
     localStorage.setItem("loopcrew_progress", String(progress));
     localStorage.setItem("loopcrew_best", JSON.stringify(best));
   } catch(e) {}
-  $("win-stats").innerHTML =
-    "循环次数 <b>"+rec.loops+"</b>　时间悖论 <b>"+rec.paradox+"</b><br>用时 <b>"+rec.time+"s</b>" +
-    (better ? "<br>🏆 新纪录！" : "<br>最佳：循环 "+best[levelIdx].loops+" · 悖论 "+best[levelIdx].paradox+" · "+best[levelIdx].time+"s");
-  $("btn-next").textContent = levelIdx<LEVELS.length-1 ? "下一关" : "回到选关";
+  $("win-stats").innerHTML = EN()
+    ? "Loops <b>"+rec.loops+"</b>　Paradoxes <b>"+rec.paradox+"</b><br>Time <b>"+rec.time+"s</b>" +
+      (rec.loops<=level.def.target ? "<br>⭐ Target loops reached!" : "<br>Target "+level.def.target+" loops — "+(rec.loops-level.def.target)+" over") +
+      (better ? "<br>🏆 New record!" : "<br>Best: "+best[levelIdx].loops+" loops · "+best[levelIdx].paradox+" paradoxes · "+best[levelIdx].time+"s")
+    : "循环次数 <b>"+rec.loops+"</b>　时间悖论 <b>"+rec.paradox+"</b><br>用时 <b>"+rec.time+"s</b>" +
+      (rec.loops<=level.def.target ? "<br>⭐ 达到目标循环数！" : "<br>目标 "+level.def.target+" 循环，还差 "+(rec.loops-level.def.target)+" 个") +
+      (better ? "<br>🏆 新纪录！" : "<br>最佳：循环 "+best[levelIdx].loops+" · 悖论 "+best[levelIdx].paradox+" · "+best[levelIdx].time+"s");
+  $("btn-next").textContent = levelIdx<LEVELS.length-1 ? T[lang].next : T[lang].finalNext;
   buildLevelGrid();
   syncUI();
 }
@@ -539,6 +687,11 @@ $("btn-menu").addEventListener("click", toMenu);
 $("btn-pause-menu").addEventListener("click", toMenu);
 $("btn-win-menu").addEventListener("click", toMenu);
 $("btn-next").addEventListener("click", nextLevel);
+$("btn-lang").addEventListener("click", ()=>{
+  lang = EN() ? "zh" : "en";
+  try { localStorage.setItem("loopcrew_lang", lang); } catch(e) {}
+  applyLang();
+});
 
 function buildLevelGrid(){
   const grid = $("level-grid");
@@ -546,7 +699,7 @@ function buildLevelGrid(){
   LEVELS.forEach((lv,i)=>{
     const b = document.createElement("button");
     b.className = "lvbtn" + (i>progress?" locked":"") + (best[i]?" done":"");
-    b.innerHTML = (i+1) + "<small>" + (i>progress ? "🔒" : lv.name) + "</small>";
+    b.innerHTML = (i+1) + (best[i]&&best[i].loops<=lv.target ? ' <span class="star">★</span>' : "") + "<small>" + (i>progress ? "🔒" : lvName(i)) + "</small>";
     b.addEventListener("click", ()=>{ if (i<=progress){ initAudio(); loadLevel(i); } });
     grid.appendChild(b);
   });
@@ -558,7 +711,7 @@ function syncUI(){
   $("pause").classList.toggle("show", screen==="paused");
   $("win").classList.toggle("show", screen==="win");
   $("paradox-flash").classList.toggle("show", screen==="paradox");
-  if (level) $("hud-level").textContent = "第"+(levelIdx+1)+"关 · "+level.def.name;
+  if (level) $("hud-level").textContent = (EN()?"Lv ":"第")+(levelIdx+1)+(EN()?" · ":"关 · ")+lvName(levelIdx);
 }
 
 // ============ 音效（WebAudio 合成，无外部文件） ============
@@ -617,6 +770,29 @@ function step(){
 }
 
 // ============ 渲染 ============
+let particles = [];
+let fxRings = [];
+let doorAnim = {};
+let shakeT = 0;
+const stars = Array.from({length:80},()=>({x:Math.random(),y:Math.random(),r:Math.random()*1.6+0.4,p:Math.random()*6.28}));
+
+function spawnParticles(x,y,color,n,spd,life,size,grav){
+  for (let i=0;i<n;i++){
+    const a=Math.random()*6.283, v=(0.3+Math.random()*0.7)*(spd||2);
+    particles.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-(grav?1.2:0),
+      t:0,life:(life||0.7)*(0.6+Math.random()*0.7),size:(size||0.05)*(0.6+Math.random()),
+      color,grav:grav||0});
+  }
+  if (particles.length>420) particles.splice(0,particles.length-420);
+}
+function updateFx(dt){
+  for (const p of particles){ p.t+=dt; p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=p.grav*dt; p.vx*=0.98; p.vy*=0.98; }
+  particles = particles.filter(p=>p.t<p.life);
+  for (const r of fxRings) r.t+=dt;
+  fxRings = fxRings.filter(r=>r.t<0.6);
+  if (shakeT>0) shakeT-=dt;
+}
+
 function resize(){
   const stage = $("stage");
   const dpr = Math.min(2, window.devicePixelRatio||1);
@@ -628,131 +804,282 @@ addEventListener("resize", resize);
 function rayDist(x,y,angle){
   const stepLen = 0.03;
   let d = 0;
-  while (d<VIEW_RANGE){
+  while (d<viewRange()){
     d += stepLen;
     const px=x+Math.cos(angle)*d, py=y+Math.sin(angle)*d;
     if (isSolidTile(Math.floor(px),Math.floor(py))) return d-stepLen;
   }
-  return VIEW_RANGE;
+  return viewRange();
 }
 
-function drawActor(x,y,angle,tile,ox,oy,fill,ring,label){
-  const cx=ox+x*tile, cy=oy+y*tile, r=RADIUS*tile;
-  ctx.beginPath(); ctx.arc(cx,cy,r,0,2*Math.PI);
-  ctx.fillStyle=fill; ctx.fill();
-  ctx.lineWidth=Math.max(2,tile*0.05); ctx.strokeStyle=ring; ctx.stroke();
-  // 朝向小三角
-  const tx=cx+Math.cos(angle)*r*1.25, ty=cy+Math.sin(angle)*r*1.25;
+// 小斗篷角色：本体青绿实心，分身紫色幽灵
+function drawActor(x,y,angle,tile,ox,oy,opt){
+  const cx=ox+x*tile, cy=oy+y*tile;
+  const now=performance.now()/1000;
+  const bob = opt.moving ? Math.sin(now*13+opt.phase)*0.035 : Math.sin(now*2.2+opt.phase)*0.012;
+  // 脚下影子
   ctx.beginPath();
-  ctx.moveTo(tx,ty);
-  ctx.lineTo(cx+Math.cos(angle+2.5)*r*0.75, cy+Math.sin(angle+2.5)*r*0.75);
-  ctx.lineTo(cx+Math.cos(angle-2.5)*r*0.75, cy+Math.sin(angle-2.5)*r*0.75);
-  ctx.closePath(); ctx.fillStyle=ring; ctx.fill();
-  if (label){
-    ctx.fillStyle="#fff"; ctx.font="700 "+Math.max(10,tile*0.34)+"px sans-serif";
+  ctx.ellipse(cx,cy+tile*0.30,tile*0.26,tile*0.10,0,0,2*Math.PI);
+  ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fill();
+  ctx.save();
+  ctx.translate(cx,cy+bob*tile);
+  ctx.rotate(angle);
+  ctx.scale(tile,tile);
+  const body = opt.clone ? "rgba(150,120,250,.78)" : "#2fd8c0";
+  const dark = opt.clone ? "rgba(110,80,220,.85)" : "#159e8a";
+  const face = opt.clone ? "rgba(235,228,255,.92)" : "#eafffa";
+  // 斗篷（朝向反方向飘）
+  const wave = Math.sin(now*7+opt.phase)*0.05;
+  ctx.beginPath();
+  ctx.moveTo(-0.05,-0.24);
+  ctx.quadraticCurveTo(-0.55,-0.30+wave,-0.62,0.02+wave);
+  ctx.quadraticCurveTo(-0.55,0.30+wave,-0.05,0.24);
+  ctx.closePath();
+  ctx.fillStyle=dark; ctx.fill();
+  // 身体
+  ctx.beginPath();
+  ctx.ellipse(0.02,0,0.30,0.27,0,0,2*Math.PI);
+  ctx.fillStyle=body; ctx.fill();
+  ctx.lineWidth=0.045; ctx.strokeStyle=opt.clone?"rgba(200,180,255,.9)":"#d8fff6"; ctx.stroke();
+  // 兜帽脸
+  ctx.beginPath();
+  ctx.ellipse(0.13,0,0.17,0.16,0,0,2*Math.PI);
+  ctx.fillStyle=face; ctx.fill();
+  // 眼睛（看向朝向）
+  ctx.fillStyle="#14213d";
+  ctx.beginPath(); ctx.arc(0.20,-0.065,0.032,0,2*Math.PI); ctx.fill();
+  ctx.beginPath(); ctx.arc(0.20, 0.065,0.032,0,2*Math.PI); ctx.fill();
+  // 围巾结
+  ctx.beginPath(); ctx.arc(-0.08,0,0.07,0,2*Math.PI);
+  ctx.fillStyle=opt.clone?"#c9b8ff":"#ffd84d"; ctx.fill();
+  ctx.restore();
+  if (opt.label){
+    const bx=cx, by=cy-tile*0.52;
+    ctx.beginPath(); ctx.arc(bx,by,tile*0.17,0,2*Math.PI);
+    ctx.fillStyle="rgba(90,60,200,.92)"; ctx.fill();
+    ctx.lineWidth=1.5; ctx.strokeStyle="#c9b8ff"; ctx.stroke();
+    ctx.fillStyle="#fff"; ctx.font="700 "+Math.max(10,tile*0.24)+"px sans-serif";
     ctx.textAlign="center"; ctx.textBaseline="middle";
-    ctx.fillText(label,cx,cy);
+    ctx.fillText(opt.label,bx,by+1);
+  }
+  if (opt.warn){
+    const bx=cx+tile*0.34, by=cy-tile*0.55+Math.sin(now*10)*tile*0.03;
+    ctx.beginPath(); ctx.arc(bx,by,tile*0.16,0,2*Math.PI);
+    ctx.fillStyle="#ffcf3d"; ctx.fill();
+    ctx.fillStyle="#5a3a00"; ctx.font="900 "+Math.max(11,tile*0.26)+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText("!",bx,by+1);
   }
 }
 
 function render(){
   const W=canvas.width, H=canvas.height;
-  ctx.clearRect(0,0,W,H);
+  const now=performance.now()/1000;
+  // 背景星空
+  const bg=ctx.createRadialGradient(W/2,H*0.35,10,W/2,H/2,Math.max(W,H)*0.75);
+  bg.addColorStop(0,"#18224a"); bg.addColorStop(1,"#0a0f22");
+  ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+  for (const st of stars){
+    ctx.globalAlpha=0.25+0.55*Math.abs(Math.sin(now*0.7+st.p));
+    ctx.fillStyle="#bcd2ff";
+    ctx.beginPath(); ctx.arc(st.x*W,st.y*H,st.r,0,2*Math.PI); ctx.fill();
+  }
+  ctx.globalAlpha=1;
   if (!level) return;
   const tile = Math.min(W/level.cols, H/level.rows);
   const ox = (W-tile*level.cols)/2, oy = (H-tile*level.rows)/2;
   const X = gx=>ox+gx*tile, Y = gy=>oy+gy*tile;
+  ctx.save();
+  if (shakeT>0) ctx.translate((Math.random()-0.5)*14*shakeT*2,(Math.random()-0.5)*14*shakeT*2);
 
   // 地板
   for (let y=0;y<level.rows;y++) for (let x=0;x<level.cols;x++){
-    ctx.fillStyle = (x+y)%2 ? "#141b36" : "#121830";
+    ctx.fillStyle = (x+y)%2 ? "#161e3d" : "#131a34";
     ctx.fillRect(X(x),Y(y),tile+1,tile+1);
   }
-  // 出生安全区
-  ctx.beginPath();
-  ctx.arc(X(level.spawn.x),Y(level.spawn.y),SAFE_R*tile,0,2*Math.PI);
-  ctx.fillStyle="rgba(77,163,255,.10)"; ctx.fill();
-  ctx.setLineDash([6,6]); ctx.strokeStyle="rgba(77,163,255,.45)"; ctx.lineWidth=1.5; ctx.stroke();
-  ctx.setLineDash([]);
-  ctx.fillStyle="rgba(140,180,255,.8)";
-  ctx.font=Math.max(10,tile*0.26)+"px sans-serif"; ctx.textAlign="center";
-  ctx.fillText("安全区", X(level.spawn.x), Y(level.spawn.y)+SAFE_R*tile+tile*0.22);
+  ctx.strokeStyle="rgba(110,140,255,.07)"; ctx.lineWidth=1;
+  for (let x=0;x<=level.cols;x++){ ctx.beginPath(); ctx.moveTo(X(x),Y(0)); ctx.lineTo(X(x),Y(level.rows)); ctx.stroke(); }
+  for (let y=0;y<=level.rows;y++){ ctx.beginPath(); ctx.moveTo(X(0),Y(y)); ctx.lineTo(X(level.cols),Y(y)); ctx.stroke(); }
 
-  // 出口
+  // 出生安全区（时间涟漪）
+  for (let i=0;i<2;i++){
+    const rr=safeR()*tile*(0.75+0.25*((now*0.5+i*0.5)%1));
+    ctx.beginPath(); ctx.arc(X(level.spawn.x),Y(level.spawn.y),rr,0,2*Math.PI);
+    ctx.strokeStyle="rgba(77,163,255,"+(0.35-0.25*((now*0.5+i*0.5)%1))+")";
+    ctx.lineWidth=2; ctx.stroke();
+  }
+  ctx.beginPath();
+  ctx.arc(X(level.spawn.x),Y(level.spawn.y),safeR()*tile,0,2*Math.PI);
+  ctx.fillStyle="rgba(77,163,255,.08)"; ctx.fill();
+  ctx.setLineDash([6,6]); ctx.strokeStyle="rgba(77,163,255,.5)"; ctx.lineWidth=1.5; ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.fillStyle="rgba(140,180,255,.85)";
+  ctx.font=Math.max(10,tile*0.26)+"px sans-serif"; ctx.textAlign="center"; ctx.textBaseline="alphabetic";
+  ctx.fillText(T[lang].safe, X(level.spawn.x), Y(level.spawn.y)+safeR()*tile+tile*0.24);
+
+  // 出口传送门
   const ex=X(level.exit.x), ey=Y(level.exit.y);
-  const pulse = 0.36+0.05*Math.sin(performance.now()/280);
-  ctx.beginPath(); ctx.arc(ex,ey,pulse*tile,0,2*Math.PI);
-  ctx.fillStyle="rgba(55,224,140,.25)"; ctx.fill();
-  ctx.lineWidth=3; ctx.strokeStyle="#37e08c"; ctx.stroke();
-  ctx.fillStyle="#a9ffd2"; ctx.font="700 "+Math.max(11,tile*0.3)+"px sans-serif";
-  ctx.textBaseline="middle"; ctx.fillText("出口",ex,ey);
+  const glow=ctx.createRadialGradient(ex,ey,2,ex,ey,tile*0.85);
+  glow.addColorStop(0,"rgba(90,255,175,.55)"); glow.addColorStop(1,"rgba(90,255,175,0)");
+  ctx.fillStyle=glow;
+  ctx.beginPath(); ctx.arc(ex,ey,tile*0.85,0,2*Math.PI); ctx.fill();
+  for (let i=0;i<3;i++){
+    ctx.beginPath();
+    ctx.arc(ex,ey,tile*(0.30+i*0.11),now*(1.2+i*0.5)*(i%2?-1:1),now*(1.2+i*0.5)*(i%2?-1:1)+4.2);
+    ctx.strokeStyle=i?"rgba(55,224,140,.55)":"#5affaf";
+    ctx.lineWidth=Math.max(2,tile*0.05); ctx.stroke();
+  }
+  ctx.fillStyle="#c9ffe2"; ctx.font="700 "+Math.max(11,tile*0.28)+"px sans-serif";
+  ctx.textBaseline="middle"; ctx.fillText(T[lang].exit,ex,ey);
+  if (screen==="playing" && Math.random()<0.25)
+    spawnParticles(level.exit.x+(Math.random()-0.5)*0.5,level.exit.y+(Math.random()-0.5)*0.5,"#5affaf",1,0.5,0.9,0.04,-0.6);
+
+  const actors=[player,...clones.map(r=>clonePosAt(r,loopT))];
 
   // 踏板
-  const actors=[player,...clones.map(r=>clonePosAt(r,loopT))];
   for (const p of level.pads){
     const on = actors.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<PAD_R);
-    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),0.36*tile,0,2*Math.PI);
-    ctx.fillStyle = on ? DOOR_COLORS[p.id] : "rgba(255,255,255,.08)";
-    ctx.fill();
+    if (on){
+      const beam=ctx.createLinearGradient(0,Y(p.y)-tile*1.1,0,Y(p.y));
+      beam.addColorStop(0,"rgba(255,255,255,0)");
+      beam.addColorStop(1,DOOR_COLORS[p.id]+"55");
+      ctx.fillStyle=beam;
+      ctx.fillRect(X(p.x)-tile*0.30,Y(p.y)-tile*1.1,tile*0.60,tile*1.1);
+      if (Math.random()<0.3) spawnParticles(p.x,p.y,DOOR_COLORS[p.id],1,0.6,0.6,0.04,-1.2);
+    }
+    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),0.38*tile,0,2*Math.PI);
+    ctx.fillStyle="rgba(10,14,30,.85)"; ctx.fill();
     ctx.lineWidth=2.5; ctx.strokeStyle=DOOR_COLORS[p.id]; ctx.stroke();
-    ctx.fillStyle = on ? "#1a1206" : DOOR_COLORS[p.id];
-    ctx.font="800 "+Math.max(11,tile*0.32)+"px sans-serif";
-    ctx.fillText(p.id, X(p.x), Y(p.y));
+    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),(on?0.30:0.24+0.02*Math.sin(now*3))*tile,0,2*Math.PI);
+    ctx.fillStyle=on?DOOR_COLORS[p.id]:"rgba(255,255,255,.10)"; ctx.fill();
+    ctx.fillStyle=on?"#1a1206":DOOR_COLORS[p.id];
+    ctx.font="800 "+Math.max(11,tile*0.30)+"px sans-serif";
+    ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.fillText(p.id,X(p.x),Y(p.y)+1);
   }
 
-  // 门
+  // 门（双扇滑开动画）
   for (const d of level.doors){
-    const open = doorState[d.id];
-    ctx.fillStyle = open ? "rgba(255,255,255,.05)" : DOOR_COLORS[d.id];
-    ctx.fillRect(X(d.tx)+2,Y(d.ty)+2,tile-4,tile-4);
+    const target=doorState[d.id]?1:0;
+    doorAnim[d.id]=((doorAnim[d.id]??target)+(target-(doorAnim[d.id]??target))*0.22);
+    const open=doorAnim[d.id];
+    const dx=X(d.tx), dy=Y(d.ty);
+    ctx.fillStyle="rgba(8,10,24,.9)"; ctx.fillRect(dx,dy,tile,tile);
+    const pw=tile*0.5*(1-open*0.92);
+    ctx.fillStyle=DOOR_COLORS[d.id];
+    ctx.fillRect(dx+2,dy+2,pw-2,tile-4);
+    ctx.fillRect(dx+tile-pw,dy+2,pw-2,tile-4);
+    ctx.fillStyle="rgba(0,0,0,.25)";
+    for (let i=1;i<4;i++){ ctx.fillRect(dx+2,dy+tile*i/4,pw-2,2); ctx.fillRect(dx+tile-pw,dy+tile*i/4,pw-2,2); }
     ctx.strokeStyle=DOOR_COLORS[d.id]; ctx.lineWidth=2;
-    ctx.strokeRect(X(d.tx)+2,Y(d.ty)+2,tile-4,tile-4);
-    ctx.fillStyle = open ? DOOR_COLORS[d.id] : "#1a1206";
-    ctx.font="800 "+Math.max(11,tile*0.34)+"px sans-serif";
-    ctx.fillText(d.id, X(d.x), Y(d.y));
+    ctx.strokeRect(dx+1.5,dy+1.5,tile-3,tile-3);
+    if (open<0.6){
+      ctx.globalAlpha=1-open/0.6;
+      ctx.fillStyle="#1a1206"; ctx.font="800 "+Math.max(11,tile*0.34)+"px sans-serif";
+      ctx.textAlign="center"; ctx.textBaseline="middle";
+      ctx.fillText(d.id,X(d.x),Y(d.y)+1);
+      ctx.globalAlpha=1;
+    }
   }
 
-  // 墙
+  // 墙（立体砖块）
   for (const key of level.walls){
     const [x,y]=key.split(",").map(Number);
-    ctx.fillStyle="#2a3560";
-    ctx.fillRect(X(x),Y(y),tile+1,tile+1);
-    ctx.fillStyle="#354273";
-    ctx.fillRect(X(x),Y(y),tile+1,Math.max(3,tile*0.14));
+    const wx=X(x), wy=Y(y);
+    ctx.fillStyle="#232d55"; ctx.fillRect(wx,wy,tile+1,tile+1);
+    ctx.fillStyle="#33417a"; ctx.fillRect(wx+2,wy+2,tile-3,tile*0.62);
+    ctx.fillStyle="#43559c"; ctx.fillRect(wx+2,wy+2,tile-3,Math.max(3,tile*0.16));
+    ctx.fillStyle="rgba(0,0,0,.35)"; ctx.fillRect(wx,wy+tile-3,tile+1,3);
+    ctx.fillStyle="rgba(160,185,255,.20)";
+    ctx.beginPath(); ctx.arc(wx+tile*0.5,wy+tile*0.34,Math.max(1.5,tile*0.045),0,2*Math.PI); ctx.fill();
   }
 
-  // 分身视野（带遮挡的扇形）
+  // 分身视野（渐变扇形 + 遮挡）
+  const warnFlags=[];
   if (level.def.vision){
-    for (const rec of clones){
-      const c = clonePosAt(rec,loopT);
+    clones.forEach((rec,ci)=>{
+      const c=clonePosAt(rec,loopT);
+      // 预警：玩家接近视野边缘
+      let warn=false;
+      if (screen==="playing" && loopT>=0.5 &&
+          Math.hypot(player.x-level.spawn.x,player.y-level.spawn.y)>=safeR()){
+        const dx=player.x-c.x, dy=player.y-c.y, dist=Math.hypot(dx,dy);
+        if (dist<viewRange()+0.6 && dist>=0.5 &&
+            angleDiff(Math.atan2(dy,dx),c.angle)<viewHalf()+0.28 &&
+            losClear(c.x,c.y,player.x,player.y)) warn=true;
+      }
+      warnFlags[ci]=warn;
+      const grad=ctx.createRadialGradient(X(c.x),Y(c.y),tile*0.4,X(c.x),Y(c.y),viewRange()*tile);
+      grad.addColorStop(0,warn?"rgba(255,60,60,.42)":"rgba(255,70,70,.30)");
+      grad.addColorStop(1,"rgba(255,70,70,.03)");
       ctx.beginPath();
-      const rays=28, inner=0.5; // 与判定一致：身体周围 0.5 格是盲区
+      const rays=30, inner=0.5;
       for (let i=0;i<=rays;i++){
-        const a=c.angle-VIEW_HALF+(2*VIEW_HALF)*i/rays;
+        const a=c.angle-viewHalf()+(2*viewHalf())*i/rays;
         const d=Math.max(inner,rayDist(c.x,c.y,a));
         const px=X(c.x+Math.cos(a)*d), py=Y(c.y+Math.sin(a)*d);
         if (i===0) ctx.moveTo(px,py); else ctx.lineTo(px,py);
       }
-      ctx.arc(X(c.x),Y(c.y),inner*tile,c.angle+VIEW_HALF,c.angle-VIEW_HALF,true);
+      ctx.arc(X(c.x),Y(c.y),inner*tile,c.angle+viewHalf(),c.angle-viewHalf(),true);
       ctx.closePath();
-      ctx.fillStyle="rgba(255,70,70,.20)"; ctx.fill();
-      ctx.strokeStyle="rgba(255,90,90,.35)"; ctx.lineWidth=1; ctx.stroke();
+      ctx.fillStyle=grad; ctx.fill();
+      ctx.strokeStyle=warn?"rgba(255,90,90,.8)":"rgba(255,90,90,.35)";
+      ctx.lineWidth=warn?2:1; ctx.stroke();
+    });
+  }
+
+  // 移动轨迹
+  function trail(rec,upto,color){
+    const start=Math.max(0,upto-26);
+    for (let i=start;i<upto;i+=3){
+      const s=rec[i]; if(!s) continue;
+      const f=(i-start)/26;
+      ctx.beginPath();
+      ctx.arc(X(s.x),Y(s.y),tile*0.16*f+1,0,2*Math.PI);
+      ctx.fillStyle=color+(Math.round(f*70)).toString(16).padStart(2,"0");
+      ctx.fill();
     }
   }
+  clones.forEach(rec=>trail(rec,Math.min(rec.length-1,Math.floor(loopT/DT)),"#a78bfa"));
+  trail(recording,recording.length-1,"#37e0c8");
 
-  // 分身
+  // 分身与本体
   clones.forEach((rec,i)=>{
     const c=clonePosAt(rec,loopT);
-    drawActor(c.x,c.y,c.angle,tile,ox,oy,"rgba(167,139,250,.55)","#a78bfa",String(i+1));
+    const prev=clonePosAt(rec,Math.max(0,loopT-0.12));
+    drawActor(c.x,c.y,c.angle,tile,ox,oy,
+      {clone:true,label:String(i+1),phase:i*1.7,warn:!!warnFlags[i],
+       moving:Math.hypot(c.x-prev.x,c.y-prev.y)>0.01});
   });
-  // 当前玩家
-  drawActor(player.x,player.y,player.angle,tile,ox,oy,"#37e0c8","#eafffa",null);
+  const pv=inputVector();
+  drawActor(player.x,player.y,player.angle,tile,ox,oy,
+    {clone:false,phase:0,moving:screen==="playing"&&(pv.x||pv.y)});
 
-  // 倒带特效
+  // 粒子与涟漪
+  for (const r of fxRings){
+    ctx.beginPath();
+    ctx.arc(X(r.x),Y(r.y),(0.3+r.t*4.2)*tile,0,2*Math.PI);
+    ctx.strokeStyle=r.color+Math.round((1-r.t/0.6)*200).toString(16).padStart(2,"0");
+    ctx.lineWidth=3*(1-r.t/0.6)+0.5; ctx.stroke();
+  }
+  for (const p of particles){
+    ctx.globalAlpha=Math.max(0,1-p.t/p.life);
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(X(p.x),Y(p.y),Math.max(1,p.size*tile),0,2*Math.PI); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+
+  // 暗角
+  const vg=ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.42,W/2,H/2,Math.max(W,H)*0.72);
+  vg.addColorStop(0,"rgba(0,0,0,0)");
+  vg.addColorStop(1,screen==="paradox"?"rgba(160,10,20,.55)":"rgba(0,0,0,.38)");
+  ctx.fillStyle=vg; ctx.fillRect(0,0,W,H);
+
   if (rewindFx>0){
-    ctx.fillStyle="rgba(77,163,255,"+(rewindFx*0.55)+")";
+    ctx.fillStyle="rgba(77,163,255,"+(rewindFx*0.5)+")";
     ctx.fillRect(0,0,W,H);
   }
+  ctx.restore();
 }
 
 function updateHUD(){
@@ -776,6 +1103,7 @@ function frame(ts){
   if (dt>0.25) dt = 0.25;   // 切后台回来不跳步
   acc += dt;
   while (acc>=DT){ step(); acc-=DT; }
+  updateFx(dt);
   render();
   updateHUD();
 }
@@ -784,10 +1112,9 @@ function frame(ts){
 level = parseLevel(LEVELS[progress]);
 levelIdx = progress;
 resetLoop();
-$("hint").textContent = LEVELS[progress].hint;
-buildLevelGrid();
+$("hint").textContent = lvHint(progress);
 resize();
-syncUI();
+applyLang();
 requestAnimationFrame(frame);
 
 // 供自动化测试读取状态
