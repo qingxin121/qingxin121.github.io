@@ -118,7 +118,7 @@
   .tl-seg { position:absolute; height:13px; border-radius:6px; background:linear-gradient(90deg,#7b5cff,#b18cff);
     color:#fff; font-size:10px; font-weight:700; line-height:13px; text-align:center; min-width:14px; }
   #tl-ticks { display:flex; justify-content:space-between; color:#9fb0d8; font-size:12px; margin:2px 4px 10px; }
-  #tl-quick { gap:8px; } #tl-quick .ghostbtn { flex:1; }
+  #tl-quick { gap:8px; } #tl-quick .ghostbtn { flex:1; background:#27325e; color:#fff; border:1px solid #4da3ff; font-weight:700; }
 </style>
 </head>
 <body>
@@ -205,7 +205,7 @@
 // # 墙  S 出生点  E 出口  a/b/c 踏板  A/B/C 对应门
 const LEVELS = [
   { name:"初次倒带", loop:16, vision:false, target:2,
-    hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。循环不限次数，但每轮只有10秒，想好就动。",
+    hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。倒带后在时间轴上选切入点，不用从头等。",
     map:[
       "#########",
       "#...E...#",
@@ -272,7 +272,7 @@ const LEVELS = [
       "#...S...#",
       "#########"] },
   { name:"分身接力", loop:20, vision:true, target:4, viewRange:3.6,
-    hint:"三扇门接力，每轮8秒，跑起来别停。顶层还有一块碎片◆要捡。",
+    hint:"三扇门接力，时间线共16-24秒，跑起来别停。顶层还有一块碎片◆要捡。",
     map:[
       "#########",
       "#...E...#",
@@ -299,7 +299,7 @@ const LEVELS = [
       "#...S...#",
       "#########"] },
   { name:"综合考验", loop:22, vision:true, target:3, viewRange:3.8, viewHalf:40, safeR:0.8,
-    hint:"两扇门一左一右，两块碎片◆在对角。每轮8秒，顺路捡一块。",
+    hint:"两扇门一左一右，两块碎片◆在对角。时间线共16-24秒，顺路捡一块。",
     map:[
       "##########",
       "#....E...#",
@@ -313,7 +313,7 @@ const LEVELS = [
       "#....S...#",
       "##########"] },
   { name:"四门接力", loop:20, vision:true, target:5, viewRange:3.6, safeR:0.8,
-    hint:"四扇门、四个分身，每轮9秒。顶层碎片◆别忘了捡。",
+    hint:"四扇门、四个分身，时间线共16-24秒。顶层碎片◆别忘了捡。",
     map:[
       "###########",
       "#....E....#",
@@ -328,7 +328,7 @@ const LEVELS = [
       "#....S....#",
       "###########"] },
   { name:"三段时序", loop:18, vision:true, target:3, viewRange:3.7, viewHalf:38, safeR:0.8,
-    hint:"每轮只有7秒：一轮里先踩 a 再去踩 b，下一轮趁门 A 开着的窗口过去捡碎片◆、踩 c，第三轮冲出去。",
+    hint:"时间线共16-24秒：一轮里先踩 a 再去踩 b，下一轮趁门 A 开着的窗口过去捡碎片◆、踩 c，第三轮冲出去。",
     map:[
       "###########",
       "#....E....#",
@@ -342,7 +342,7 @@ const LEVELS = [
       "#....S....#",
       "###########"] },
   { name:"双人踏板", loop:20, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
-    hint:"门 B 要两个 b 踏板同时被踩才开。两块碎片◆在顶层两角。每轮8秒，决策要快。",
+    hint:"门 B 要两个 b 踏板同时被踩才开。两块碎片◆在顶层两角。时间线共16-24秒，决策要快。",
     map:[
       "###########",
       "#....E....#",
@@ -355,7 +355,7 @@ const LEVELS = [
       "#....S....#",
       "###########"] },
   { name:"最终考验", loop:24, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
-    hint:"门 D 要两个 d 同时踩。碎片◆在出生点两边。五个分身，视野又远又宽，每轮9秒。",
+    hint:"门 D 要两个 d 同时踩。碎片◆在出生点两边。五个分身，视野又远又宽，时间线共16-24秒。",
     map:[
       "###########",
       "#....E....#",
@@ -370,7 +370,7 @@ const LEVELS = [
       "#*...S...*#",
       "###########"] },
   { name:"双线同步", loop:20, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
-    hint:"门 A 要两个 a 同时踩。守卫在中间层巡逻，每轮8秒，掐着它的节奏穿过去。",
+    hint:"门 A 要两个 a 同时踩。守卫在中间层巡逻，时间线共16-24秒，掐着它的节奏穿过去。",
     guards:[{path:[[1.5,6.5],[9.5,6.5]],speed:1.4,range:2.9,half:32}],
     map:[
       "###########",
@@ -384,7 +384,7 @@ const LEVELS = [
       "#....S....#",
       "###########"] },
   { name:"终局", loop:24, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
-    hint:"四扇门，门 D 双人踏板，两个守卫错相巡逻，两块碎片◆。每轮9秒，观察只有3秒，想好立刻动。",
+    hint:"四扇门，门 D 双人踏板，两个守卫错相巡逻，两块碎片◆。时间线共16-24秒，想好立刻动。",
     guards:[{path:[[1.5,3.5],[9.5,3.5]],speed:1.5,range:3.0,half:34},
             {path:[[9.5,7.5],[1.5,7.5]],speed:1.4,range:2.9,half:32,offset:1.5}],
     map:[
