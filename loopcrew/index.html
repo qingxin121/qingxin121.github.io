@@ -113,6 +113,12 @@
   #btn-rewind small { display:block; font-size:10px; font-weight:600; letter-spacing:0; }
   .keys-hint { font-size:11px; color:#5f6f9c; text-align:center; padding-bottom:2px; }
   @media (hover:hover) and (pointer:fine) { #controls { opacity:.92; } }
+  #tl-bar { position:relative; height:86px; margin:14px 4px 2px; background:#141b38;
+    border:1px solid #2c3866; border-radius:10px; cursor:pointer; overflow:hidden; }
+  .tl-seg { position:absolute; height:13px; border-radius:6px; background:linear-gradient(90deg,#7b5cff,#b18cff);
+    color:#fff; font-size:10px; font-weight:700; line-height:13px; text-align:center; min-width:14px; }
+  #tl-ticks { display:flex; justify-content:space-between; color:#9fb0d8; font-size:12px; margin:2px 4px 10px; }
+  #tl-quick { gap:8px; } #tl-quick .ghostbtn { flex:1; }
 </style>
 </head>
 <body>
@@ -137,16 +143,31 @@
     <canvas id="game"></canvas>
     <div class="overlay show" id="menu">
       <h1>Loop <span>Crew</span></h1>
-      <div class="sub" id="menu-sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环不限次数 · 每轮时间很短 · 脚步有声：跑和冲刺会被听见，摇杆轻推慢走无声 · 碎片◆没捡齐出口不开 · 双踏板同时踩 · 小心守卫</div>
+      <div class="sub" id="menu-sub">只有一条时间线。你可以在不同时间点切入循环，<br>让多个自己在同一条时间线上错开行动、互相配合。<br>循环不限次数 · 脚步有声：跑和冲刺会被听见，慢走无声 · 碎片◆没捡齐出口不开 · 双踏板同时踩 · 小心守卫</div>
       <div id="level-grid"></div>
       <button class="bigbtn" id="btn-start">开始游戏</button>
-      <div class="sub" id="menu-controls" style="font-size:12px">手机：摇杆移动 · 冲刺擦边躲视野 · 倒带留分身<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身</div>
+      <div class="sub" id="menu-controls" style="font-size:12px">手机：摇杆移动 · 冲刺擦边躲视野 · 倒带后点时间轴选切入点<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身</div>
     </div>
     <div class="overlay" id="observe">
       <div class="panel">
         <div class="lvname" id="observe-name"></div>
         <div class="lvhint" id="observe-hint"></div>
         <button class="bigbtn" id="btn-begin">开始循环</button>
+      </div>
+    </div>
+    <div class="overlay" id="choose">
+      <div class="panel" style="width:92%">
+        <div class="lvname" id="choose-title">选择切入时间点</div>
+        <div class="lvhint" id="choose-sub"></div>
+        <div id="tl-bar"></div>
+        <div id="tl-ticks"><span>0s</span><span></span><span></span></div>
+        <div class="row" id="tl-quick">
+          <button class="ghostbtn" data-frac="0">0s</button>
+          <button class="ghostbtn" data-frac="0.25">¼</button>
+          <button class="ghostbtn" data-frac="0.5">½</button>
+          <button class="ghostbtn" data-frac="0.75">¾</button>
+        </div>
+        <div class="lvhint" id="choose-count"></div>
       </div>
     </div>
     <div class="overlay" id="pause">
@@ -183,7 +204,7 @@
 // ============ 关卡数据 ============
 // # 墙  S 出生点  E 出口  a/b/c 踏板  A/B/C 对应门
 const LEVELS = [
-  { name:"初次倒带", loop:10, vision:false, target:2,
+  { name:"初次倒带", loop:16, vision:false, target:2,
     hint:"走到踏板上站住，按「倒带」。下一轮，过去的你会替你踩住它、打开门。循环不限次数，但每轮只有10秒，想好就动。",
     map:[
       "#########",
@@ -197,7 +218,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"看见自己", loop:9, vision:true, target:2,
+  { name:"看见自己", loop:16, vision:true, target:2,
     hint:"分身有视野（红色扇形），朝向它最后面对的方向。从右边走上踏板、面朝墙站住倒带，视野就对着墙。",
     map:[
       "#########",
@@ -209,7 +230,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"墙后安全", loop:9, vision:true, target:2,
+  { name:"墙后安全", loop:18, vision:true, target:2,
     hint:"墙能挡住视线。让分身面朝右踩住踏板，它的视野会被中间的墙挡住，你从右边绕过去。",
     map:[
       "#########",
@@ -223,7 +244,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"双门双踏板", loop:8, vision:true, target:3,
+  { name:"双门双踏板", loop:18, vision:true, target:3,
     hint:"两扇门、两个踏板。先留一个分身踩 a，再留一个分身踩 b，第三轮一口气通过。",
     map:[
       "#########",
@@ -237,7 +258,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"限时开门", loop:8, vision:true, target:2,
+  { name:"限时开门", loop:20, vision:true, target:2,
     hint:"一轮里先踩 a 几秒，再走去踩 b 倒带。下一轮趁门 A 开着先过去，顺路捡时间碎片◆，门 B 随后打开。碎片没捡齐出口不开。",
     map:[
       "#########",
@@ -250,7 +271,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"分身接力", loop:8, vision:true, target:4, viewRange:3.6,
+  { name:"分身接力", loop:20, vision:true, target:4, viewRange:3.6,
     hint:"三扇门接力，每轮8秒，跑起来别停。顶层还有一块碎片◆要捡。",
     map:[
       "#########",
@@ -263,7 +284,7 @@ const LEVELS = [
       "#.a.....#",
       "#...S...#",
       "#########"] },
-  { name:"巡逻守卫", loop:7, vision:true, target:2, viewRange:3.6,
+  { name:"巡逻守卫", loop:20, vision:true, target:2, viewRange:3.6,
     hint:"红色守卫在下面巡逻，被它看见一样崩塌。等它走远、背对你时再出安全区。踏板要横着走上去，让分身视野朝侧墙。",
     guards:[{path:[[1.5,8.5],[7.5,8.5]],speed:1.5,range:3.1,half:34}],
     map:[
@@ -277,7 +298,7 @@ const LEVELS = [
       "#.......#",
       "#...S...#",
       "#########"] },
-  { name:"综合考验", loop:8, vision:true, target:3, viewRange:3.8, viewHalf:40, safeR:0.8,
+  { name:"综合考验", loop:22, vision:true, target:3, viewRange:3.8, viewHalf:40, safeR:0.8,
     hint:"两扇门一左一右，两块碎片◆在对角。每轮8秒，顺路捡一块。",
     map:[
       "##########",
@@ -291,7 +312,7 @@ const LEVELS = [
       "#.......*#",
       "#....S...#",
       "##########"] },
-  { name:"四门接力", loop:9, vision:true, target:5, viewRange:3.6, safeR:0.8,
+  { name:"四门接力", loop:20, vision:true, target:5, viewRange:3.6, safeR:0.8,
     hint:"四扇门、四个分身，每轮9秒。顶层碎片◆别忘了捡。",
     map:[
       "###########",
@@ -306,7 +327,7 @@ const LEVELS = [
       "#.....a...#",
       "#....S....#",
       "###########"] },
-  { name:"三段时序", loop:7, vision:true, target:3, viewRange:3.7, viewHalf:38, safeR:0.8,
+  { name:"三段时序", loop:18, vision:true, target:3, viewRange:3.7, viewHalf:38, safeR:0.8,
     hint:"每轮只有7秒：一轮里先踩 a 再去踩 b，下一轮趁门 A 开着的窗口过去捡碎片◆、踩 c，第三轮冲出去。",
     map:[
       "###########",
@@ -320,7 +341,7 @@ const LEVELS = [
       "#.a.....b.#",
       "#....S....#",
       "###########"] },
-  { name:"双人踏板", loop:8, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
+  { name:"双人踏板", loop:20, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
     hint:"门 B 要两个 b 踏板同时被踩才开。两块碎片◆在顶层两角。每轮8秒，决策要快。",
     map:[
       "###########",
@@ -333,7 +354,7 @@ const LEVELS = [
       "#.........#",
       "#....S....#",
       "###########"] },
-  { name:"最终考验", loop:9, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
+  { name:"最终考验", loop:24, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
     hint:"门 D 要两个 d 同时踩。碎片◆在出生点两边。五个分身，视野又远又宽，每轮9秒。",
     map:[
       "###########",
@@ -348,7 +369,7 @@ const LEVELS = [
       "#.a.......#",
       "#*...S...*#",
       "###########"] },
-  { name:"双线同步", loop:8, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
+  { name:"双线同步", loop:20, vision:true, target:4, viewRange:3.8, viewHalf:40, safeR:0.75,
     hint:"门 A 要两个 a 同时踩。守卫在中间层巡逻，每轮8秒，掐着它的节奏穿过去。",
     guards:[{path:[[1.5,6.5],[9.5,6.5]],speed:1.4,range:2.9,half:32}],
     map:[
@@ -362,7 +383,7 @@ const LEVELS = [
       "#.........#",
       "#....S....#",
       "###########"] },
-  { name:"终局", loop:9, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
+  { name:"终局", loop:24, vision:true, target:6, viewRange:4.0, viewHalf:42, safeR:0.65,
     hint:"四扇门，门 D 双人踏板，两个守卫错相巡逻，两块碎片◆。每轮9秒，观察只有3秒，想好立刻动。",
     guards:[{path:[[1.5,3.5],[9.5,3.5]],speed:1.5,range:3.0,half:34},
             {path:[[9.5,7.5],[1.5,7.5]],speed:1.4,range:2.9,half:32,offset:1.5}],
@@ -407,14 +428,14 @@ const lvName = i=>EN()?LEVEL_EN[i].name:LEVELS[i].name;
 const lvHint = i=>EN()?LEVEL_EN[i].hint:LEVELS[i].hint;
 const T = {
   zh:{loop:"循环",clones:"分身",restart:"↺ 重开",start:"开始游戏",begin:"开始循环",
-    menuSub:"每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环不限次数 · 每轮时间很短 · 脚步有声：跑和冲刺会被听见，摇杆轻推慢走无声 · 碎片◆没捡齐出口不开 · 双踏板同时踩 · 小心守卫",
-    menuControls:"手机：摇杆移动 · 冲刺擦边躲视野 · 倒带留分身<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身",
+    menuSub:"只有一条时间线。你可以在不同时间点切入循环，<br>让多个自己在同一条时间线上错开行动、互相配合。<br>循环不限次数 · 脚步有声：跑和冲刺会被听见，慢走无声 · 碎片◆没捡齐出口不开 · 双踏板同时踩 · 小心守卫",
+    menuControls:"手机：摇杆移动 · 冲刺擦边躲视野 · 倒带后点时间轴选切入点<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身",
     pauseTitle:"已暂停",pauseSub:"时间冻结，地图已遮挡。",resume:"继续",toMenu:"回到选关",
     winTitle:"🎉 通关！",next:"下一关",finalNext:"回到选关",menuBtn:"选关",
     paradoxBig:"时间崩塌",paradoxSmall:"过去的你看见了你，循环崩塌了…",
     rewind:"倒带",keysHint:"空格冲刺 · R 倒带 · U 撤销",safe:"安全区",exit:"出口"},
   en:{loop:"Loop",clones:"Clones",restart:"↺ Restart",start:"Play",begin:"Start Loop",
-    menuSub:"Every rewind leaves behind a past self.<br>Let your past hold the switches and open the doors — but never let it see you.<br>Unlimited loops · very short loops · footsteps make noise: running/dashing can be heard, gentle joystick = silent · collect every shard ◆ · twin pads · dodge the guards",
+    menuSub:"One timeline only. Re-enter it at different moments<br>and let your selves act at staggered times, cooperating.<br>Unlimited loops · footsteps make noise: running/dashing can be heard, gentle joystick = silent · collect every shard ◆ · twin pads · dodge the guards",
     menuControls:"Touch: joystick to move · DASH to graze past vision · REWIND leaves a past self<br>Keyboard: WASD · Space dash · R rewind · U undo clone",
     pauseTitle:"Paused",pauseSub:"Time frozen. Map hidden.",resume:"Resume",toMenu:"Level Select",
     winTitle:"🎉 Level Clear!",next:"Next",finalNext:"Level Select",menuBtn:"Levels",
@@ -485,6 +506,7 @@ let grazeCd = 0;
 let dashT = 0, dashCd = 0, dashDir = {x:1,y:0};
 let observeT = 5;
 let playerSpeed = 0, noiseR = 0, heardFlags = [], guardHeard = [];
+let selfStart = 0, chooseT = 5;
 let progress = 0;           // 已解锁到第几关（下标）
 let best = {};              // 关卡下标 -> {loops, paradox, time}
 try {
@@ -509,10 +531,13 @@ function parseLevel(def){
 function viewRange(){ return level.def.viewRange||VIEW_RANGE; }
 function viewHalf(){ return (level.def.viewHalf||36)*Math.PI/180; }
 function safeR(){ return level.def.safeR||SAFE_R; }
-function clonePosAt(rec, t){
-  const i = Math.min(rec.length-1, Math.floor(t/DT));
-  return rec[Math.max(0,i)];
+function clonePosAt(cl, t){
+  const local = t - cl.start;
+  if (local < 0) return null;   // 这个自己还没在时间线上出现；录制结束后他停在原地直到时间线结束
+  const i = Math.min(cl.rec.length-1, Math.floor(local/DT));
+  return cl.rec[Math.max(0,i)];
 }
+function activeClones(){ return clones.map(c=>clonePosAt(c,loopT)).filter(Boolean); }
 
 function isSolidTile(tx, ty){
   if (tx<0||ty<0||tx>=level.cols||ty>=level.rows) return true;
@@ -536,7 +561,7 @@ function circleHitsSolid(x, y){
 }
 
 function updateDoors(){
-  const actors = [player, ...clones.map(r=>clonePosAt(r,loopT))];
+  const actors = [player, ...activeClones()];
   for (const d of level.doors){
     const ps = level.pads.filter(p=>p.id===d.id);
     doorState[d.id] = ps.length>0 && ps.every(p=>
@@ -587,11 +612,11 @@ function guardsNow(){ return (level.def.guards||[]).map(g=>guardPosAt(g,loopT));
 
 function heardBy(){
   heardFlags = clones.map(()=>false); guardHeard = guardsNow().map(()=>false);
-  if (!level.def.vision || loopT<0.5 || noiseR<=0) return false;
+  if (!level.def.vision || loopT-selfStart<0.5 || noiseR<=0) return false;
   if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < safeR()) return false;
   let heard = false;
-  clones.forEach((rec,i)=>{
-    const c = clonePosAt(rec, loopT);
+  clones.forEach((cl,i)=>{
+    const c = clonePosAt(cl, loopT); if (!c) return;
     const dist = Math.hypot(player.x-c.x, player.y-c.y);
     const eff = losClear(c.x,c.y,player.x,player.y) ? noiseR : noiseR*0.45;  // 隔墙声音变闷
     if (dist<eff && dist>0.5){ heardFlags[i]=true; heard=true; }
@@ -604,10 +629,10 @@ function heardBy(){
   return heard;
 }
 function checkParadox(){
-  if (!level.def.vision || loopT<0.5) return false;
+  if (!level.def.vision || loopT-selfStart<0.5) return false;
   if (Math.hypot(player.x-level.spawn.x, player.y-level.spawn.y) < safeR()) return false;
-  for (const rec of clones){
-    const c = clonePosAt(rec, loopT);
+  for (const cl of clones){
+    const c = clonePosAt(cl, loopT); if (!c) continue;
     const dx=player.x-c.x, dy=player.y-c.y, dist=Math.hypot(dx,dy);
     if (dist>viewRange() || dist<0.5) continue; // 分身身体周围是盲区，可贴身挤过去
     if (angleDiff(Math.atan2(dy,dx), c.angle) > viewHalf()) continue;
@@ -627,7 +652,7 @@ function nearVision(){
   if (!level.def.vision) return false;
   const dx0=player.x-level.spawn.x, dy0=player.y-level.spawn.y;
   if (Math.hypot(dx0,dy0) < (level.def.safeR||0.95)) return false;
-  const eyes = clones.map(r=>clonePosAt(r,loopT)).map(c=>({x:c.x,y:c.y,angle:c.angle,range:viewRange(),half:viewHalf()}))
+  const eyes = activeClones().map(c=>({x:c.x,y:c.y,angle:c.angle,range:viewRange(),half:viewHalf()}))
     .concat(guardsNow());
   for (const e of eyes){
     const dx=player.x-e.x, dy=player.y-e.y, dist=Math.hypot(dx,dy);
@@ -650,10 +675,11 @@ function loadLevel(idx){
   syncUI();
 }
 
-function resetLoop(){
+function resetLoop(entry){
   player = {x:level.spawn.x, y:level.spawn.y, angle:-Math.PI/2};
-  loopT = 0;
+  loopT = entry||0; selfStart = loopT;
   recording = [{x:player.x, y:player.y, angle:player.angle}];
+  alert = 0;
   updateDoors();
 }
 
@@ -665,15 +691,49 @@ function startLoop(){
 
 function doRewind(){
   if (screen!=="playing") return;
-  clones.push(recording);
-  loopCount++;
-  resetLoop();
+  clones.push({start:selfStart, rec:recording});
+  screen = "choose"; chooseT = 5;
+  buildTimeline();
+  rewindFx = 0.35;
   rewindFx = 0.35;
   fxRings.push({x:level.spawn.x,y:level.spawn.y,t:0,color:"#4da3ff"});
   spawnParticles(level.spawn.x,level.spawn.y,"#7df0dd",26,2.6,0.7,0.05,0);
   if (navigator.vibrate) navigator.vibrate(18);
   sfx("rewind");
   syncUI();
+}
+function chooseEntry(t){
+  if (screen!=="choose") return;
+  t = Math.max(0, Math.min(level.def.loop-1, Math.round(t*2)/2));
+  loopCount++;
+  resetLoop(t);
+  screen = "playing";
+  rewindFx = 0.35;
+  fxRings.push({x:level.spawn.x,y:level.spawn.y,t:0,color:"#4da3ff"});
+  spawnParticles(level.spawn.x,level.spawn.y,"#7df0dd",26,2.6,0.7,0.05,0);
+  if (navigator.vibrate) navigator.vibrate(18);
+  sfx("rewind");
+  syncUI();
+}
+function buildTimeline(){
+  const bar = $("tl-bar"); if (!bar) return;
+  bar.innerHTML = "";
+  const T = level.def.loop;
+  clones.forEach((cl,i)=>{
+    const seg = document.createElement("div");
+    seg.className = "tl-seg";
+    seg.style.left = (cl.start/T*100)+"%";
+    seg.style.width = Math.max(2,(cl.rec.length*DT)/T*100)+"%";
+    seg.style.top = (6+i*16)+"px";
+    seg.textContent = String(i+1);
+    bar.appendChild(seg);
+  });
+  const ticks = $("tl-ticks");
+  if (ticks) ticks.innerHTML = "<span>0s</span><span>"+(T/2)+"s</span><span>"+T+"s</span>";
+  $("choose-title").textContent = EN() ? "Pick where on the timeline you re-enter" : "选择你在时间线的哪个时间点切入";
+  $("choose-sub").textContent = EN()
+    ? "Purple bars are your other selves. Tap a point — you appear there, they keep acting."
+    : "紫色条是你的其他自己。点一个时间点，你就从那里出现，他们继续行动。";
 }
 
 function doParadox(big,small){
@@ -816,9 +876,7 @@ function undoClone(){
   if (!level || !clones.length || (screen!=="playing" && screen!=="observe")) return;
   clones.pop();
   loopCount = Math.max(1, loopCount-1);
-  player = {x:level.spawn.x, y:level.spawn.y, angle:-Math.PI/2};
-  loopT = 0; recording = [{x:player.x,y:player.y,angle:player.angle}];
-  alert = 0;
+  resetLoop(selfStart);
   spawnParticles(player.x,player.y,"#c9b8ff",16,2.2,0.6,0.05,0);
   tone(700,350,0.16,"sine",0.08);
   if (screen==="observe") screen = "playing";
@@ -852,6 +910,16 @@ $("btn-lang").addEventListener("click", ()=>{
   applyLang();
 });
 
+$("tl-bar").addEventListener("pointerdown", e=>{
+  if (screen!=="choose") return;
+  const r = $("tl-bar").getBoundingClientRect();
+  const frac = Math.max(0, Math.min(1, (e.clientX-r.left)/r.width));
+  initAudio(); chooseEntry(frac*level.def.loop);
+});
+document.querySelectorAll("#tl-quick button").forEach(b=>{
+  b.addEventListener("click", ()=>{ initAudio(); chooseEntry(parseFloat(b.dataset.frac)*level.def.loop); });
+});
+
 function buildLevelGrid(){
   const grid = $("level-grid");
   grid.innerHTML = "";
@@ -868,6 +936,7 @@ function syncUI(){
   $("menu").classList.toggle("show", screen==="menu");
   $("observe").classList.toggle("show", screen==="observe");
   $("pause").classList.toggle("show", screen==="paused");
+  $("choose").classList.toggle("show", screen==="choose");
   $("win").classList.toggle("show", screen==="win");
   $("paradox-flash").classList.toggle("show", screen==="paradox");
   if (level) $("hud-level").textContent = (EN()?"Lv ":"第")+(levelIdx+1)+(EN()?" · ":"关 · ")+lvName(levelIdx);
@@ -1145,7 +1214,7 @@ function render(){
   if (screen==="playing" && Math.random()<0.25)
     spawnParticles(level.exit.x+(Math.random()-0.5)*0.5,level.exit.y+(Math.random()-0.5)*0.5,"#5affaf",1,0.5,0.9,0.04,-0.6);
 
-  const actors=[player,...clones.map(r=>clonePosAt(r,loopT))];
+  const actors=[player,...activeClones()];
 
   // 踏板
   for (const p of level.pads){
@@ -1208,11 +1277,11 @@ function render(){
   // 分身视野（渐变扇形 + 遮挡）
   const warnFlags=[];
   if (level.def.vision){
-    clones.forEach((rec,ci)=>{
-      const c=clonePosAt(rec,loopT);
+    clones.forEach((cl,ci)=>{
+      const c=clonePosAt(cl,loopT); if (!c){ warnFlags[ci]=false; return; }
       // 预警：玩家接近视野边缘
       let warn=false;
-      if (screen==="playing" && loopT>=0.5 &&
+      if (screen==="playing" && loopT-selfStart>=0.5 &&
           Math.hypot(player.x-level.spawn.x,player.y-level.spawn.y)>=safeR()){
         const dx=player.x-c.x, dy=player.y-c.y, dist=Math.hypot(dx,dy);
         if (dist<viewRange()+0.6 && dist>=0.5 &&
@@ -1282,13 +1351,13 @@ function render(){
       ctx.fill();
     }
   }
-  clones.forEach(rec=>trail(rec,Math.min(rec.length-1,Math.floor(loopT/DT)),"#a78bfa"));
+  clones.forEach(cl=>{ const local=loopT-cl.start; if (local>=0) trail(cl.rec,Math.min(cl.rec.length-1,Math.floor(local/DT)),"#a78bfa"); });
   trail(recording,recording.length-1,"#37e0c8");
 
   // 分身与本体
-  clones.forEach((rec,i)=>{
-    const c=clonePosAt(rec,loopT);
-    const prev=clonePosAt(rec,Math.max(0,loopT-0.12));
+  clones.forEach((cl,i)=>{
+    const c=clonePosAt(cl,loopT); if (!c) return;
+    const prev=clonePosAt(cl,Math.max(cl.start,loopT-0.12)) || c;
     drawActor(c.x,c.y,c.angle,tile,ox,oy,
       {clone:true,label:String(i+1),phase:i*1.7,warn:!!warnFlags[i],heard:!!heardFlags[i],
        moving:Math.hypot(c.x-prev.x,c.y-prev.y)>0.01});
@@ -1356,6 +1425,11 @@ function frame(ts){
   let dt = (ts-lastTs)/1000;
   lastTs = ts;
   if (dt>0.25) dt = 0.25;   // 切后台回来不跳步
+  if (screen==="choose"){
+    chooseT -= dt;
+    $("choose-count").textContent = (EN()?"Decide in ":"") + Math.max(0,Math.ceil(chooseT)) + (EN()?"s — or re-enter at 0s":" 秒内决定，超时从 0 秒切入");
+    if (chooseT<=0) chooseEntry(0);
+  }
   if (screen==="observe"){
     observeT -= dt;
     $("btn-begin").textContent = T[lang].begin + " (" + Math.max(0,Math.ceil(observeT)) + ")";
@@ -1381,7 +1455,7 @@ requestAnimationFrame(frame);
 window.__lc = {
   get screen(){return screen;}, get levelIdx(){return levelIdx;},
   get clones(){return clones.length;}, get loopCount(){return loopCount;},
-  get player(){return player;}, get clonePos(){return clones.map(r=>clonePosAt(r,loopT));}, get loopT(){return loopT;}, LEVELS
+  get player(){return player;}, get clonePos(){return activeClones();}, chooseEntry, get loopT(){return loopT;}, LEVELS
 };
 </script>
 </body>
