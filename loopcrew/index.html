@@ -86,15 +86,21 @@
     display:flex; align-items:center; justify-content:space-between;
     padding:6px 18px calc(12px + env(safe-area-inset-bottom));
   }
-  #dpad { position:relative; width:150px; height:150px; flex:none; }
-  .dbtn {
-    position:absolute; width:50px; height:50px; border-radius:14px; border:1px solid #2c3866;
-    background:#1a2140; color:#dbe4ff; font-size:20px; cursor:pointer; touch-action:none; user-select:none;
-    display:flex; align-items:center; justify-content:center;
-  }
-  .dbtn.on { background:#33509e; }
-  #btn-up { left:50px; top:0; } #btn-down { left:50px; top:100px; }
-  #btn-left { left:0; top:50px; } #btn-right { left:100px; top:50px; }
+  #joy { position:relative; width:150px; height:150px; flex:none; border-radius:50%;
+    background:radial-gradient(circle at 50% 50%,rgba(60,80,160,.18),rgba(30,40,90,.35));
+    border:1px solid #2c3866; touch-action:none; user-select:none; }
+  #joy-knob { position:absolute; left:50%; top:50%; width:62px; height:62px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#9fd8ff,#3a7bd5 65%,#2456a0);
+    box-shadow:0 6px 18px rgba(60,140,255,.45); transform:translate(-50%,-50%); pointer-events:none; }
+  #alert-wrap { height:6px; background:#1a0f14; }
+  #alertbar { height:100%; width:0%; background:linear-gradient(90deg,#ffb03a,#ff2d2d); transition:width .05s linear; }
+  #btn-dash { width:74px; height:74px; border-radius:50%; border:none; cursor:pointer; touch-action:none; user-select:none;
+    background:radial-gradient(circle at 35% 30%,#ffe29a,#ff9a3d 60%,#d96a12);
+    color:#3a1c00; font-size:16px; font-weight:900; letter-spacing:1px;
+    box-shadow:0 8px 22px rgba(255,150,50,.4); }
+  #btn-dash:active { transform:scale(.93); }
+  #btn-undo { padding:7px 14px; border-radius:999px; border:1px solid #2c3866; background:#1a2140;
+    color:#dbe4ff; font-size:13px; cursor:pointer; touch-action:none; user-select:none; }
   #side-btns { display:flex; flex-direction:column; gap:12px; align-items:center; }
   #btn-rewind {
     width:96px; height:96px; border-radius:50%; border:none; cursor:pointer; touch-action:none; user-select:none;
@@ -123,6 +129,7 @@
     <button class="iconbtn" id="btn-menu" title="选关">☰</button>
   </div>
   <div id="timebar-wrap"><div id="timebar"></div></div>
+  <div id="alert-wrap"><div id="alertbar"></div></div>
   <div id="hint"></div>
   <div id="stage">
     <canvas id="game"></canvas>
@@ -131,7 +138,7 @@
       <div class="sub" id="menu-sub">每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环次数有限 · 碎片◆没捡齐出口不开 · 双踏板要同时踩 · 小心巡逻守卫</div>
       <div id="level-grid"></div>
       <button class="bigbtn" id="btn-start">开始游戏</button>
-      <div class="sub" id="menu-controls" style="font-size:12px">手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停</div>
+      <div class="sub" id="menu-controls" style="font-size:12px">手机：摇杆移动 · 冲刺擦边躲视野 · 倒带留分身<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身</div>
     </div>
     <div class="overlay" id="observe">
       <div class="panel">
@@ -160,15 +167,12 @@
     </div>
   </div>
   <div id="controls">
-    <div id="dpad">
-      <button class="dbtn" id="btn-up" data-dir="up">▲</button>
-      <button class="dbtn" id="btn-left" data-dir="left">◀</button>
-      <button class="dbtn" id="btn-right" data-dir="right">▶</button>
-      <button class="dbtn" id="btn-down" data-dir="down">▼</button>
-    </div>
+    <div id="joy"><div id="joy-knob"></div></div>
     <div id="side-btns">
+      <button id="btn-dash">冲刺</button>
       <button id="btn-rewind"><span id="rewind-label">倒带</span><small>REWIND</small></button>
-      <div class="keys-hint" id="keys-hint">R 倒带 · Esc 暂停</div>
+      <button id="btn-undo">↩ 撤销分身</button>
+      <div class="keys-hint" id="keys-hint">空格冲刺 · R 倒带 · U 撤销</div>
     </div>
   </div>
 </div>
@@ -402,18 +406,18 @@ const lvHint = i=>EN()?LEVEL_EN[i].hint:LEVELS[i].hint;
 const T = {
   zh:{loop:"循环",clones:"分身",restart:"↺ 重开",start:"开始游戏",begin:"开始循环",
     menuSub:"每一次倒带，都会留下一个过去的自己。<br>让过去的你踩住机关开门——但千万别被过去的你看见。<br>循环次数有限 · 碎片◆没捡齐出口不开 · 双踏板要同时踩 · 小心巡逻守卫",
-    menuControls:"手机：方向键移动 · 倒带按钮提前结束本轮<br>电脑：WASD/方向键 · R 倒带 · Esc 暂停",
+    menuControls:"手机：摇杆移动 · 冲刺擦边躲视野 · 倒带留分身<br>电脑：WASD · 空格冲刺 · R 倒带 · U 撤销分身",
     pauseTitle:"已暂停",pauseSub:"时间冻结，地图已遮挡。",resume:"继续",toMenu:"回到选关",
     winTitle:"🎉 通关！",next:"下一关",finalNext:"回到选关",menuBtn:"选关",
     paradoxBig:"时间崩塌",paradoxSmall:"过去的你看见了你，循环崩塌了…",
-    rewind:"倒带",keysHint:"R 倒带 · Esc 暂停",safe:"安全区",exit:"出口"},
+    rewind:"倒带",keysHint:"空格冲刺 · R 倒带 · U 撤销",safe:"安全区",exit:"出口"},
   en:{loop:"Loop",clones:"Clones",restart:"↺ Restart",start:"Play",begin:"Start Loop",
     menuSub:"Every rewind leaves behind a past self.<br>Let your past hold the switches and open the doors — but never let it see you.<br>Limited loops · collect every shard ◆ · twin pads need both held · dodge the guards",
-    menuControls:"Touch: D-pad to move · REWIND ends the loop early<br>Keyboard: WASD / arrows · R rewind · Esc pause",
+    menuControls:"Touch: joystick to move · DASH to graze past vision · REWIND leaves a past self<br>Keyboard: WASD · Space dash · R rewind · U undo clone",
     pauseTitle:"Paused",pauseSub:"Time frozen. Map hidden.",resume:"Resume",toMenu:"Level Select",
     winTitle:"🎉 Level Clear!",next:"Next",finalNext:"Level Select",menuBtn:"Levels",
     paradoxBig:"TIME COLLAPSE",paradoxSmall:"Your past self saw you. The loop collapses…",
-    rewind:"REWIND",keysHint:"R rewind · Esc pause",safe:"SAFE",exit:"EXIT"},
+    rewind:"REWIND",keysHint:"Space dash · R rewind · U undo",safe:"SAFE",exit:"EXIT"},
 };
 function applyLang(){
   const t=T[lang];
@@ -446,7 +450,7 @@ function applyLang(){
 }
 
 const DT = 1/60;            // 固定逻辑步长，保证分身重演一致
-const SPEED = 3.4;          // 格/秒
+const SPEED = 4.4;          // 格/秒
 const RADIUS = 0.30;        // 角色半径（格）
 const VIEW_RANGE = 3.4;     // 分身视野距离（格）
 const VIEW_HALF = 36*Math.PI/180; // 视野半角
@@ -472,7 +476,11 @@ let totalTime = 0;          // 有效操作总时长（不含暂停/观察）
 let paradoxTimer = 0;
 let rewindFx = 0;
 let doorState = {};         // id -> bool
-let shardsGot = new Set();  // 已收集的时间碎片下标（跨循环保留，崩塌重置）
+let shardsGot = new Set();  // 已收集的时间碎片下标（跨循环保留，崩塌也保留）
+let alert = 0;              // 警戒值 0..1，满了才崩塌
+let grazeCount = 0;         // 擦边次数
+let grazeCd = 0;
+let dashT = 0, dashCd = 0, dashDir = {x:1,y:0};
 let progress = 0;           // 已解锁到第几关（下标）
 let best = {};              // 关卡下标 -> {loops, paradox, time}
 try {
@@ -593,10 +601,25 @@ function checkParadox(){
 }
 
 // ============ 流程 ============
+function nearVision(){
+  if (!level.def.vision) return false;
+  const dx0=player.x-level.spawn.x, dy0=player.y-level.spawn.y;
+  if (Math.hypot(dx0,dy0) < (level.def.safeR||0.95)) return false;
+  const eyes = clones.map(r=>clonePosAt(r,loopT)).map(c=>({x:c.x,y:c.y,angle:c.angle,range:viewRange(),half:viewHalf()}))
+    .concat(guardsNow());
+  for (const e of eyes){
+    const dx=player.x-e.x, dy=player.y-e.y, dist=Math.hypot(dx,dy);
+    if (dist>e.range+0.6 || dist<0.5) continue;
+    if (angleDiff(Math.atan2(dy,dx), e.angle) > e.half+0.22) continue;
+    if (losClear(e.x,e.y,player.x,player.y)) return true;
+  }
+  return false;
+}
+
 function loadLevel(idx){
   levelIdx = idx;
   level = parseLevel(LEVELS[idx]);
-  clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0; shardsGot = new Set();
+  clones = []; loopCount = 1; paradoxCount = 0; totalTime = 0; shardsGot = new Set(); alert = 0; grazeCount = 0; dashT = 0; dashCd = 0;
   resetLoop();
   screen = "observe";
   $("observe-name").textContent = (EN()?"Level ":"第")+(idx+1)+(EN()?" · ":"关 · ")+lvName(idx)+"　🎯"+(EN()?"Target ":"目标 ")+LEVELS[idx].target+(EN()?" loops":" 循环");
@@ -650,7 +673,7 @@ function doParadox(big,small){
 }
 
 function finishParadox(){
-  clones = []; loopCount = 1; shardsGot = new Set();
+  clones = []; loopCount = 1; alert = 0;
   resetLoop();
   screen = "observe";
   syncUI();
@@ -678,9 +701,11 @@ function doWin(){
   $("win-stats").innerHTML = EN()
     ? "Loops <b>"+rec.loops+"</b>　Collapses <b>"+rec.paradox+"</b><br>Time <b>"+rec.time+"s</b>" +
       (rec.loops<=level.def.target ? "<br>⭐ Target loops reached!" : "<br>Target "+level.def.target+" loops — "+(rec.loops-level.def.target)+" over") +
+      "<br>💨 Grazes <b>"+grazeCount+"</b>" +
       (better ? "<br>🏆 New record!" : "<br>Best: "+best[levelIdx].loops+" loops · "+best[levelIdx].paradox+" collapses · "+best[levelIdx].time+"s")
     : "循环次数 <b>"+rec.loops+"</b>　时间崩塌 <b>"+rec.paradox+"</b><br>用时 <b>"+rec.time+"s</b>" +
       (rec.loops<=level.def.target ? "<br>⭐ 达到目标循环数！" : "<br>目标 "+level.def.target+" 循环，还差 "+(rec.loops-level.def.target)+" 个") +
+      "<br>💨 擦边 <b>"+grazeCount+"</b> 次" +
       (better ? "<br>🏆 新纪录！" : "<br>最佳：循环 "+best[levelIdx].loops+" · 崩塌 "+best[levelIdx].paradox+" · "+best[levelIdx].time+"s");
   $("btn-next").textContent = levelIdx<LEVELS.length-1 ? T[lang].next : T[lang].finalNext;
   buildLevelGrid();
@@ -703,12 +728,14 @@ function toMenu(){
 
 // ============ 输入 ============
 const keys = new Set();
-const touchDirs = new Set();
+const joyVec = {x:0,y:0};
 addEventListener("keydown", e=>{
   const k = e.key.toLowerCase();
   if (["arrowup","arrowdown","arrowleft","arrowright"," "].includes(k)) e.preventDefault();
   keys.add(k);
   if (k==="r") doRewind();
+  if (k==="u") undoClone();
+  if ((k==="shift" || k===" ") && screen==="playing") doDash();
   if (k==="escape" || k==="p") togglePause();
   if (k==="enter" || k===" "){
     if (screen==="menu") loadLevel(progress);
@@ -719,25 +746,61 @@ addEventListener("keydown", e=>{
 addEventListener("keyup", e=>keys.delete(e.key.toLowerCase()));
 
 function inputVector(){
-  let x=0, y=0;
-  if (keys.has("a")||keys.has("arrowleft")||touchDirs.has("left")) x-=1;
-  if (keys.has("d")||keys.has("arrowright")||touchDirs.has("right")) x+=1;
-  if (keys.has("w")||keys.has("arrowup")||touchDirs.has("up")) y-=1;
-  if (keys.has("s")||keys.has("arrowdown")||touchDirs.has("down")) y+=1;
-  if (x&&y){ x*=Math.SQRT1_2; y*=Math.SQRT1_2; }
+  let x=joyVec.x, y=joyVec.y;
+  if (keys.has("a")||keys.has("arrowleft")) x-=1;
+  if (keys.has("d")||keys.has("arrowright")) x+=1;
+  if (keys.has("w")||keys.has("arrowup")) y-=1;
+  if (keys.has("s")||keys.has("arrowdown")) y+=1;
+  const m = Math.hypot(x,y);
+  if (m>1){ x/=m; y/=m; }
   return {x,y};
 }
 
-document.querySelectorAll(".dbtn").forEach(btn=>{
-  const dir = btn.dataset.dir;
-  const on = e=>{ e.preventDefault(); touchDirs.add(dir); btn.classList.add("on"); initAudio(); };
-  const off = e=>{ e.preventDefault(); touchDirs.delete(dir); btn.classList.remove("on"); };
-  btn.addEventListener("pointerdown", on);
-  btn.addEventListener("pointerup", off);
-  btn.addEventListener("pointercancel", off);
-  btn.addEventListener("pointerleave", off);
-  btn.addEventListener("contextmenu", e=>e.preventDefault());
-});
+(function(){
+  const joy = $("joy"), knob = $("joy-knob");
+  let pid = null;
+  function setKnob(dx,dy){ knob.style.transform = "translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px))"; }
+  function handle(e){
+    const r = joy.getBoundingClientRect();
+    let dx = e.clientX-(r.left+r.width/2), dy = e.clientY-(r.top+r.height/2);
+    const max = r.width/2-8, d = Math.hypot(dx,dy);
+    if (d>max){ dx*=max/d; dy*=max/d; }
+    setKnob(dx,dy);
+    const m = Math.min(1, Math.hypot(dx,dy)/max);
+    if (m<0.14){ joyVec.x=0; joyVec.y=0; }
+    else { const a=Math.atan2(dy,dx), s=(m-0.14)/0.86; joyVec.x=Math.cos(a)*s; joyVec.y=Math.sin(a)*s; }
+  }
+  joy.addEventListener("pointerdown", e=>{ e.preventDefault(); pid=e.pointerId; joy.setPointerCapture(pid); initAudio(); handle(e); });
+  joy.addEventListener("pointermove", e=>{ if (e.pointerId===pid) handle(e); });
+  const end = e=>{ if (e.pointerId===pid){ pid=null; joyVec.x=0; joyVec.y=0; setKnob(0,0); } };
+  joy.addEventListener("pointerup", end);
+  joy.addEventListener("pointercancel", end);
+  joy.addEventListener("contextmenu", e=>e.preventDefault());
+})();
+
+function doDash(){
+  if (screen!=="playing" || dashCd>0) return;
+  const v = inputVector();
+  dashDir = (v.x||v.y) ? {x:v.x/Math.hypot(v.x,v.y), y:v.y/Math.hypot(v.x,v.y)}
+                       : {x:Math.cos(player.angle), y:Math.sin(player.angle)};
+  dashT = 0.16; dashCd = 1.1;
+  player.angle = Math.atan2(dashDir.y,dashDir.x);
+  spawnParticles(player.x,player.y,"#ffd84d",14,2.6,0.4,0.05,0);
+  tone(500,1100,0.14,"sawtooth",0.05);
+  if (navigator.vibrate) navigator.vibrate(18);
+}
+function undoClone(){
+  if (!level || !clones.length || (screen!=="playing" && screen!=="observe")) return;
+  clones.pop();
+  loopCount = Math.max(1, loopCount-1);
+  player = {x:level.spawn.x, y:level.spawn.y, angle:-Math.PI/2};
+  loopT = 0; recording = [{x:player.x,y:player.y,angle:player.angle}];
+  alert = 0;
+  spawnParticles(player.x,player.y,"#c9b8ff",16,2.2,0.6,0.05,0);
+  tone(700,350,0.16,"sine",0.08);
+  if (screen==="observe") screen = "playing";
+  syncUI();
+}
 
 function togglePause(){
   if (screen==="playing"){ screen="paused"; syncUI(); }
@@ -751,6 +814,8 @@ function nextLevel(){
 $("btn-start").addEventListener("click", ()=>{ initAudio(); loadLevel(progress); });
 $("btn-begin").addEventListener("click", ()=>{ initAudio(); startLoop(); });
 $("btn-rewind").addEventListener("click", ()=>{ initAudio(); doRewind(); });
+$("btn-dash").addEventListener("pointerdown", e=>{ e.preventDefault(); initAudio(); doDash(); });
+$("btn-undo").addEventListener("click", ()=>{ initAudio(); undoClone(); });
 $("btn-pause").addEventListener("click", togglePause);
 $("btn-resume").addEventListener("click", togglePause);
 $("btn-restart").addEventListener("click", restartLevel);
@@ -824,8 +889,17 @@ function step(){
   totalTime += DT;
   if (rewindFx>0) rewindFx -= DT;
 
+  if (dashT>0) dashT -= DT;
+  if (dashCd>0) dashCd -= DT;
+  if (grazeCd>0) grazeCd -= DT;
   const v = inputVector();
-  if (v.x||v.y){
+  if (dashT>0){
+    const nx = player.x + dashDir.x*9.5*DT;
+    if (!circleHitsSolid(nx,player.y)) player.x = nx;
+    const ny = player.y + dashDir.y*9.5*DT;
+    if (!circleHitsSolid(player.x,ny)) player.y = ny;
+    if (Math.random()<0.7) spawnParticles(player.x,player.y,"#ffd84d",1,0.4,0.35,0.06,0);
+  } else if (v.x||v.y){
     player.angle = Math.atan2(v.y,v.x);
     const nx = player.x + v.x*SPEED*DT;
     if (!circleHitsSolid(nx,player.y)) player.x = nx;
@@ -844,7 +918,24 @@ function step(){
   });
   if (shardsGot.size>=level.shards.length &&
       Math.hypot(player.x-level.exit.x, player.y-level.exit.y) < 0.42){ doWin(); return; }
-  if (checkParadox()){ doParadox(); return; }
+  const seen = checkParadox();
+  if (seen){
+    alert += DT/(dashT>0 ? 1.05 : 0.55);
+    if (alert>=1){ alert=0; doParadox(); return; }
+  } else {
+    if (alert>0.28 && grazeCd<=0){
+      grazeCount++; grazeCd = 1.4;
+      spawnParticles(player.x,player.y-0.4,"#7df0dd",16,2.4,0.6,0.05,0);
+      tone(990,1560,0.16,"sine",0.09);
+      if (navigator.vibrate) navigator.vibrate(24);
+    }
+    alert = Math.max(0, alert - DT*1.7);
+    if (nearVision() && grazeCd<=0){
+      grazeCount++; grazeCd = 1.4;
+      spawnParticles(player.x,player.y-0.4,"#7df0dd",12,2.2,0.55,0.05,0);
+      tone(880,1320,0.14,"sine",0.07);
+    }
+  }
   if (loopT >= level.def.loop) doRewind();
 }
 
@@ -1207,6 +1298,8 @@ function updateHUD(){
   $("hud-loop").textContent = level.def.maxLoops ? loopCount+"/"+level.def.maxLoops : loopCount;
   $("hud-clones").textContent = clones.length + (level.shards.length ? "　◆"+shardsGot.size+"/"+level.shards.length : "");
   $("hud-time").textContent = remain.toFixed(1);
+  $("alertbar").style.width = Math.round(alert*100)+"%";
+  $("btn-dash").style.opacity = dashCd>0 ? 0.45 : 1;
   const bar = $("timebar");
   bar.style.width = (remain/level.def.loop*100)+"%";
   bar.classList.toggle("low", remain<3 && screen==="playing");
