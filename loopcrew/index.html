@@ -5,8 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Loop Crew｜过去的自己</title>
 <style>
-  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html,body { height:100%; }
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent;
+      touch-action:none; -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; }
+  html,body { height:100%; position:fixed; inset:0; width:100%; overflow:hidden; overscroll-behavior:none; }
   body {
     font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
     background:radial-gradient(120% 90% at 50% 0%,#16204a 0%,#0b0e1a 55%,#070a16 100%); color:#e8ecf8; overflow:hidden;
@@ -723,6 +724,11 @@ function toMenu(){
 }
 
 // ============ 输入 ============
+if (document.addEventListener){
+  document.addEventListener("touchmove", e=>e.preventDefault(), {passive:false});
+  document.addEventListener("gesturestart", e=>e.preventDefault());
+  document.addEventListener("dblclick", e=>e.preventDefault());
+}
 const keys = new Set();
 const joyVec = {x:0,y:0};
 addEventListener("keydown", e=>{
